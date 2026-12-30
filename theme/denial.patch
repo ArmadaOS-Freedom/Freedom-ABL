@@ -1,0 +1,410 @@
+--- a/View/View.c
++++ b/View/View.c
+@@ -27,24 +27,48 @@
+ extern CONST UINT8 gOablAssetFontCjk[];
+ extern CONST UINTN gOablAssetFontCjkSize;
+ 
+-// Five-generation Freedom launcher, kShimC STAR_CHART palette.
+-#define THEME_NIGHT       0x0E1B31
+-#define THEME_CARD        0x12253E
+-#define THEME_RAISED      0x192F4C
+-#define THEME_LINE        0x375370
+-#define THEME_TEXT        0xF0E8D6
+-#define THEME_TEXT2       0xB4BED0
+-#define THEME_TEXT3       0xAEBFD7
+-#define THEME_ACCENT      0xE6C477
+-#define THEME_ACCENT_BG   0x223E63
+-#define THEME_ACCENT_TEXT 0xF0E8D6
+-#define THEME_DANGER      0xF09595
+-#define THEME_DANGER_BG   0x501313
+-#define THEME_DANGER_FILL 0xE24B4A
+-#define THEME_DANGER_TEXT 0xFCEBEB
+-#define THEME_BUTTON      0x304F73
+-#define THEME_TOAST       0x304F73
+-#define THEME_BRAND THEME_ACCENT
++// The approved Denial-based appearance. Both modes use the same layout.
++typedef struct {
++  UINT32 Canvas, Card, Raised, Line, Ink, Secondary, Muted;
++  UINT32 Accent, Selected, SelectedInk, SelectedEdge;
++  UINT32 Danger, DangerBg, DangerFill, DangerInk, Button;
++} PALETTE;
++
++STATIC CONST PALETTE mNight = {
++  0x0f1115, 0x1a1d23, 0x24262e, 0x373840, 0xf4eff4, 0xcac4d0, 0xa9a3af,
++  0xd0bcff, 0x302b3d, 0xf4eff4, 0x75668e,
++  0xf09595, 0x501313, 0xe24b4a, 0xfcebeb, 0x34343f
++};
++STATIC CONST PALETTE mDay = {
++  0xf7f7fb, 0xf1f1f7, 0xe4e4ec, 0xccccd4, 0x1b1b21, 0x45454f, 0x5f5f6b,
++  0x69549b, 0xeae4f8, 0x292237, 0x9c89ba,
++  0x8f262b, 0xf8e2e2, 0x952a2e, 0x46161b, 0xe4e4ec
++};
++STATIC CONST PALETTE *mPalette = &mNight;
++
++#define THEME_NIGHT       (mPalette->Canvas)
++#define THEME_CARD        (mPalette->Card)
++#define THEME_RAISED      (mPalette->Raised)
++#define THEME_LINE        (mPalette->Line)
++#define THEME_TEXT        (mPalette->Ink)
++#define THEME_TEXT2       (mPalette->Secondary)
++#define THEME_TEXT3       (mPalette->Muted)
++#define THEME_ACCENT      (mPalette->Accent)
++#define THEME_ACCENT_BG   (mPalette->Selected)
++#define THEME_ACCENT_TEXT (mPalette->SelectedInk)
++#define THEME_ACCENT_EDGE (mPalette->SelectedEdge)
++#define THEME_DANGER      (mPalette->Danger)
++#define THEME_DANGER_BG   (mPalette->DangerBg)
++#define THEME_DANGER_FILL (mPalette->DangerFill)
++#define THEME_DANGER_TEXT (mPalette->DangerInk)
++#define THEME_BUTTON      (mPalette->Button)
++#define THEME_TOAST       THEME_BUTTON
++#define THEME_BRAND       THEME_TEXT
++#define MENU_HEADING_SIZE 16.25f
++#define MENU_HEADING_HEIGHT(H) ((H) * 100 / 1144)
++#define MENU_LIST_MARGIN ToPxInt (3)
++#define MENU_FOCUS_INSET Imax (1, ToPxInt (1.4f))
++
+ 
+ // An animation makes a frame at most this often.
+ #define FRAME_MS        16
+@@ -716,7 +740,7 @@
+   }
+ }
+ 
+-#include "View/StarChart.h"
++#include "View/Sails.h"
+ 
+ // Draws a list row.
+ STATIC VOID
+@@ -744,7 +768,7 @@
+     Foreground = THEME_DANGER, IconColor = THEME_DANGER,
+     ValueColor = THEME_TEXT2;
+   } else if (Selected) {
+-    Background = THEME_ACCENT_BG, Edge = THEME_ACCENT,
++    Background = THEME_ACCENT_BG, Edge = THEME_ACCENT_EDGE,
+     Foreground = THEME_ACCENT_TEXT, IconColor = THEME_ACCENT,
+     ValueColor = THEME_ACCENT_TEXT;
+   } else if (Tone == TONE_PRIMARY) {
+@@ -754,8 +778,14 @@
+   }
+   if (Selected) {
+-    RECT Box = Inset (Row, Imax (1, ToPxInt (1.4f)));
++    RECT Box = Inset (Row, MENU_FOCUS_INSET);
+-    RoundRect (Box, 7, Background);
+-    Ring (Box, 7, 1.15f, Edge);
++    RoundRect (Box, 1.7f, Background);
++    Ring (Box, 1.7f, 0.55f, Edge);
++    if (Tone != TONE_DANGER) {
++      Fill (Rect (Box.X + ToPxInt (3), Box.Y + Box.H / 4,
++                  Imax (1, ToPxInt (1.1f)), Box.H / 2), THEME_ACCENT, 255);
++    }
++  } else {
++    Fill (Rect (Row.X, Bottom (Row) - 1, Row.W, 1), THEME_LINE, 255);
+   }
+ 
+   float X   = (float)Row.X;
+@@ -846,7 +876,7 @@
+   float BatteryX = (float)Right (R) - BatteryW;
+ 
+   INT32 Mark = ToPxInt (26);
+-  StarDraw (0,Rect (R.X, R.Y+ToPxInt (3), Mark, ToPxInt (29)));
++  SailBadge (Rect (R.X, (INT32)CenterY (R) - Mark / 2, Mark, Mark), A->DayTheme);
+   R.X += Mark+ToPxInt (6);
+   R.W -= Mark+ToPxInt (6);
+   float Available = BatteryX - R.X - 2 * Gap;
+@@ -856,8 +886,6 @@
+   Wordmark ((float)R.X, CenterY (R), Size);
+   TextIn (Rectf (R.X + TitleW + Gap, R.Y + ToPx (2), VersionW, R.H),
+           Version, VersionSize, FONT_WEIGHT_REGULAR, THEME_TEXT2, ALIGN_LEFT);
+-  Fill (Rect (R.X,Bottom (R)-ToPxInt (1),(INT32)(TitleW*0.9f),Imax (ToPxInt (1),1)),THEME_ACCENT,255);
+-  Fill (Rect (R.X+ToPxInt (7),Bottom (R)+ToPxInt (2),(INT32)(TitleW*0.65f),1),THEME_ACCENT,200);
+ 
+   X = BatteryX;
+   Icon (ICON_BATTERY, X + IconSize / 2, CenterY (R), IconSize, THEME_TEXT2);
+@@ -911,11 +939,7 @@
+   }
+   Total += Gap * (float)(Count - 1);
+   float X = CenterX (R) - Total / 2;
+-  INT32 Ridge = Imin (ToPxInt (90), (INT32)X-R.X-ToPxInt (20));
+-  if (Ridge > ToPxInt (32)) {
+-    StarDraw (2, Rect (R.X, R.Y+ToPxInt (5), Ridge, ToPxInt (17)));
+-    StarDraw (3, Rect (Right (R)-Ridge, R.Y+ToPxInt (5), Ridge, ToPxInt (17)));
+-  }
++  Fill (Rect (R.X, R.Y, R.W, 1), THEME_LINE, 255);
+   for (UINTN Index = 0; Index < Count; Index++) {
+     Icon (
+       Hints[Index].Icon, X + ToPx (6.5f), CenterY (R), ToPx (13), THEME_TEXT2
+@@ -1068,39 +1092,30 @@
+ )
+ {
+   INFO_ROW Rows[6];
+-  BOOLEAN TwoLine = (float)mView.W / mView.Unit < 560;
+-  INT32 Pad = ToPxInt (TwoLine ? 9 : 10);
+-  INT32 HeaderH = TwoLine ? 0 : ToPxInt (19);
+-  INT32 RowH = ToPxInt (TwoLine ? 36 : 23);
+-  INT32 Needed = 2 * Pad + HeaderH + 6 * RowH;
+-
+-  RoundRect (R, 8, THEME_CARD);
+-  // Give the illustration only the space left AFTER six icon rows fit.
+-  // Narrow landscape still uses OpenABL's stacked label/value pairs.
+-  if (!TwoLine && R.H - Needed >= ToPxInt (48)) {
+-    RECT Sky, Data;
+-    TakeTop (R, R.H - Needed, &Sky, &Data);
+-    INT32 H = Imin (Sky.H - Pad - ToPxInt (5), (Sky.W - 2 * Pad) * 5 / 12);
+-    INT32 W = H * 12 / 5;
+-    StarDraw (1, Rect (Sky.X + (Sky.W - W) / 2, Sky.Y + Pad, W, H));
+-    R = Data;
+-  }
+-  RECT Inner = Inset (R, Pad);
++  BOOLEAN TwoLine = (float)R.W / mView.Unit < 106;
++  INT32 Pad = ToPxInt (TwoLine ? 6 : 8);
++  BOOLEAN Wide = mView.W * 2 >= mView.H * 3;
++  INT32 HeaderH = MENU_HEADING_HEIGHT (R.H);
++  INT32 TitleY = R.Y + (Wide ? MENU_LIST_MARGIN : 0);
++  INT32 CardY = TitleY + HeaderH + (Wide ? MENU_FOCUS_INSET : 0);
++  RECT Card = Rect (R.X, CardY, R.W, Bottom (R) - CardY);
++  RECT Inner = Rect (Card.X + Pad, Card.Y, Card.W - 2 * Pad, Card.H);
+   INT32 Y = Inner.Y;
+-  RowH = Imin (RowH, (Inner.H - HeaderH) / 6);
++  INT32 RowH = Inner.H / 6;
++
++  RoundRect (Card, 2.3f, THEME_CARD);
++  Ring (Card, 2.3f, .45f, THEME_LINE);
+   InfoRows (A, Rows);
+-  if (!TwoLine) {
+-    TextIn (
+-      Rect (Inner.X, Y, Inner.W, HeaderH), gStrings->SectionSystem, 12.5f,
+-      FONT_WEIGHT_MEDIUM, THEME_ACCENT, ALIGN_LEFT
+-    );
+-    Y += HeaderH;
+-  }
++  TextIn (Rect (Inner.X, TitleY, Inner.W, HeaderH), gStrings->DeviceInfo,
++          Wide ? MENU_HEADING_SIZE : 13.5f, FONT_WEIGHT_MEDIUM, THEME_ACCENT, ALIGN_CENTER);
+   for (INT32 Index = 0; Index < 6; Index++) {
+     if (Y + RowH > Bottom (Inner)) {
+       break;
+     }
+     RECT Row = Rect (Inner.X, Y, Inner.W, RowH);
++    if (Index != 0) {
++      Fill (Rect (Row.X, Row.Y, Row.W, 1), THEME_LINE, 255);
++    }
+     Icon (
+       Rows[Index].Icon, (float)Inner.X + ToPx (7), CenterY (Row), ToPx (12),
+       THEME_TEXT3
+@@ -1291,8 +1306,15 @@
+   LIST        List;
+ 
+   if (mView.W > mView.H) {
+-    SplitLandscape (Body, &Area, &Card);
+-    RoundRect (Area, 8, THEME_CARD);
++    if (mView.W * 2 >= mView.H * 3) {
++      Area = Rect (Body.X, Body.Y, Body.W * 1096 / 2728, Body.H);
++      INT32 CardUnits = mView.W < 1536 ? 1016 : 960;
++      Card = Rect (Body.X + Body.W * 1174 / 2728, Body.Y, Body.W * CardUnits / 2728, Body.H);
++      INT32 ArtW = Body.W * (1454 - CardUnits) / 2728;
++      SailArt (Rect (Right (Body) - ArtW, Body.Y, ArtW, Body.H));
++    } else {
++      SplitLandscape (Body, &Area, &Card);
++    }
+   } else {
+     RECT  TopPart;
+     RECT  BottomPart;
+@@ -1302,11 +1324,13 @@
+       Rect (BottomPart.X, BottomPart.Y + Gap, BottomPart.W, BottomPart.H - Gap);
+     Card = TopPart;
+   }
++  BOOLEAN Wide = mView.W * 2 >= mView.H * 3;
+   for (UINTN Index = 0; Index < Count; Index++) {
+     Headers[Index] = Rows[Index].Header != NULL;
+-    Heights[Index] = ToPxInt (Headers[Index] ? 20 : 29);
+-  }
+-  ListInit (&List, Area, ToPxInt (14), Count, Heights, Headers);
++    Heights[Index] = Wide ? (Headers[Index] ? MENU_HEADING_HEIGHT (Area.H) : Area.H * 169 / 1144)
++                          : ToPxInt (Headers[Index] ? 20 : 29);
++  }
++  ListInit (&List, Area, Wide ? MENU_LIST_MARGIN : ToPxInt (14), Count, Heights, Headers);
+   ListPlace (&List, Focus, &State->Scroll);
+   for (UINTN Index = List.First; Index < List.End; Index++) {
+     RECT Row = ListRow (&List, Index);
+@@ -1313,12 +1337,13 @@
+     if (Rows[Index].Header) {
++      INT32 Top = Wide ? 0 : ToPxInt (8);
+       TextIn (
+         Rect (
+-          Row.X + ToPxInt (10), Row.Y + ToPxInt (8), Row.W - ToPxInt (10),
+-          Row.H - ToPxInt (8)
++          Row.X + ToPxInt (10), Row.Y + Top, Row.W - ToPxInt (10), Row.H - Top
+         ),
+-        Rows[Index].Header, 12.5f, FONT_WEIGHT_MEDIUM, THEME_ACCENT, ALIGN_LEFT
++        Rows[Index].Header, Wide ? MENU_HEADING_SIZE : 12.5f,
++        FONT_WEIGHT_MEDIUM, THEME_ACCENT, ALIGN_LEFT
+       );
+     } else {
+       ITEM_VIEW View;
+       AppItemView (A, Rows[Index].Item, &View);
+       RowItem (
+@@ -2321,11 +2346,18 @@
+   Rest = Rect (Rest.X, Rest.Y + Gap, Rest.W, Rest.H - Gap);
+   TakeBottom (Rest, ToPxInt (26), &mView.Body, &mView.Footer);
+   mView.Body.H -= Gap;
++  if (mView.W * 2 >= mView.H * 3) {
++    INT32 InsetX = mView.W * 156 / 3040;
++    INT32 ContentW = mView.W - 2 * InsetX;
++    mView.Header = Rect (InsetX, mView.H * 116 / 1904, ContentW, mView.H * 182 / 1904);
++    mView.Body = Rect (InsetX, mView.H * 438 / 1904, ContentW, mView.H * 1144 / 1904);
++    mView.Footer = Rect (InsetX, mView.H * 1726 / 1904, ContentW, mView.H * 94 / 1904);
++  }
+   mView.Content = mView.Body;
+   mView.Scheme  = A->Scheme;
+   mView.Laid    = TRUE;
+ 
+-  StarReset ();
++  SailsReset ();
+   ShapesReset ();
+   IconsReset ();
+   TextFontsReset ();
+@@ -2359,6 +2391,7 @@
+   SCREEN  Screen  = A->Screen == SCREEN_CONFIRM ? SCREEN_MENU : A->Screen;
+   BOOLEAN WithBar = Screen == SCREEN_ENTRIES && A->Countdown;
+ 
++  mPalette = A->DayTheme ? &mDay : &mNight;
+   mView.App       = A;
+   mView.Now       = mView.Clock ();
+   mView.LastFrame = mView.Now;
+@@ -2551,7 +2584,7 @@
+ ViewDone (VOID)
+ {
+   FrameDone ();
+-  StarReset ();
++  SailsReset ();
+   ZeroMem (&mView, sizeof (mView));
+ }
+ 
+--- a/Ui/Ui.h
++++ b/Ui/Ui.h
+@@ -54,6 +54,7 @@
+   COMMAND_REBOOT,     // Arg is a REBOOT_TARGET
+   COMMAND_POWER_OFF,
+   COMMAND_SAVE_SETTINGS,
++  COMMAND_SAVE_APPEARANCE,
+   COMMAND_SCAN_MODELS,
+   COMMAND_UNINSTALL_CFW,
+   COMMAND_DEVICE_INFO,
+@@ -140,6 +141,7 @@
+   ITEM_EDL,
+   ITEM_OTHER_SLOT,
+   ITEM_LANGUAGE,
++  ITEM_APPEARANCE,
+   ITEM_BOOT_MODE,
+   ITEM_ABL_MODE,
+   ITEM_ALT_VOLUME_UP,
+@@ -269,6 +271,7 @@
+ 
+ typedef struct _APP {
+   SETTINGS      Settings;
++  BOOLEAN       DayTheme;
+   SETTINGS_CAPS Caps;
+   DEVICE_INFO   Info;
+   SCHEME        Scheme;
+--- a/Ui/Lang.h
++++ b/Ui/Lang.h
+@@ -32,6 +32,10 @@
+   CONST CHAR8 *Name;
+   CONST CHAR8 *Language;
+   CONST CHAR8 *LanguageExplain;
++  CONST CHAR8 *Appearance;
++  CONST CHAR8 *ThemeNight;
++  CONST CHAR8 *ThemeDay;
++  CONST CHAR8 *ThemeNotSaved;
+   CONST CHAR8 *SectionBoot;
+   CONST CHAR8 *SectionSettings;
+   CONST CHAR8 *SectionSystem;
+--- a/Ui/Lang/En.c
++++ b/Ui/Lang/En.c
+@@ -18,6 +18,10 @@
+   .LanguageExplain   = "The language the menu is shown in.",
+   .SectionBoot       = "Boot",
+   .SectionSettings   = "Settings",
++  .Appearance = "Appearance",
++  .ThemeNight = "Night",
++  .ThemeDay = "Day",
++  .ThemeNotSaved = "Appearance could not be saved.",
+   .SectionSystem     = "System",
+   .Start             = "Start",
+   .StartLinux        = "Start Linux",
+--- a/Ui/Lang/ZhHans.c
++++ b/Ui/Lang/ZhHans.c
+@@ -15,6 +15,10 @@
+   .LanguageExplain       = "菜单显示所用的语言。",
+   .SectionBoot           = "启动",
+   .SectionSettings       = "设置",
++  .Appearance = "显示模式",
++  .ThemeNight = "夜间",
++  .ThemeDay = "白天",
++  .ThemeNotSaved = "无法保存显示模式。",
+   .SectionSystem         = "系统",
+   .Start                 = "启动",
+   .StartLinux            = "启动 Linux",
+--- a/Ui/App.c
++++ b/Ui/App.c
+@@ -631,6 +631,7 @@
+   ADD_HEADER (gStrings->SectionSettings);
+   // First, so it is easy to find in a language one can't read.
+   ADD_ITEM (ITEM_LANGUAGE);
++  ADD_ITEM (ITEM_APPEARANCE);
+   // Without Android support the row stays visible, read-only, so it's
+   // clear where the choice went.
+   ADD_ITEM (ITEM_BOOT_MODE);
+@@ -787,6 +788,12 @@
+     View->Label    = gStrings->OtherSlot;
+     View->Tone     = TONE_DANGER;
+     View->Trailing = TRAILING_NONE;
++    break;
++  case ITEM_APPEARANCE:
++    View->Icon = ICON_SWITCH;
++    View->Label = gStrings->Appearance;
++    View->Trailing = TRAILING_CYCLE;
++    AsciiStrCopy (Value, Cap, A->DayTheme ? gStrings->ThemeDay : gStrings->ThemeNight);
+     break;
+   case ITEM_LANGUAGE:
+     View->Icon     = ICON_WORLD;
+@@ -935,6 +942,9 @@
+     A->Confirm    = CONFIRM_EDL;
+     A->ConfirmYes = FALSE;
+     return None ();
++  case ITEM_APPEARANCE:
++    A->DayTheme = !A->DayTheme;
++    return Command (COMMAND_SAVE_APPEARANCE, 0);
+   case ITEM_LANGUAGE:
+     A->Screen       = SCREEN_LANGUAGES;
+     A->LanguageList = (LIST_STATE){.Focus = Settings->Language};
+--- a/Menu/Menu.c
++++ b/Menu/Menu.c
+@@ -31,6 +31,7 @@
+ #include "Efi/Files.h"
+ #include "Ui/Lang.h"
+ #include "Ui/Ui.h"
++#include "Ui/Appearance.h"
+ #include "View/View.h"
+ #include "Boot/BootEntries.h"
+ 
+@@ -1138,6 +1139,11 @@
+     AppOnBootResult (&mApp, FALSE, BOOT_ERROR_LOAD_FAILED, Why);
+     break;
+   }
++  case COMMAND_SAVE_APPEARANCE:
++    if (!AppearanceSave (mApp.DayTheme)) {
++      AppOnFailed (&mApp, gStrings->ThemeNotSaved);
++    }
++    break;
+   case COMMAND_SAVE_SETTINGS: {
+     SETTINGS     Want    = mApp.Settings;
+     SETTINGS     Was     = M->Stored;
+@@ -1455,6 +1461,7 @@
+     Version, sizeof (Version), M.AblVersion[0] ? M.AblVersion : MENU_VERSION
+   );
+   AppInit (&mApp, &M.Stored, &M.Caps, &Info, Scheme, Version);
++  mApp.DayTheme = AppearanceLoad ();
+   {
+     CONST GPT_CFW_PART *Parts;
+     UINTN               Count = UninstallCfwParts (&Parts);

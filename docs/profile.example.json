@@ -1,0 +1,25 @@
+{
+  "gpt_sha256": {
+    "boot": "",
+    "data": ""
+  },
+  "boot_uuid": "",
+  "root_uuid": "",
+  "boot_image_sha256": "",
+  "tree12": "",
+  "commit12": "",
+  "bls12_sha256": "",
+  "tree13": "",
+  "commit13": "",
+  "target_generation": "",
+  "previous_generation": "",
+  "file_sha256": {
+    "bls": "",
+    "manifest": "",
+    "signature": "",
+    "kernel": "",
+    "pending": "",
+    "finished": ""
+  },
+  "root_superblock_sha256": ""
+}

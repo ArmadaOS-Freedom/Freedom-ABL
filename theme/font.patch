@@ -1,0 +1,551 @@
+--- a/Makefile
++++ b/Makefile
+@@ -20,11 +20,9 @@
+ #   diagnostic-menu   always show the menu; never auto-select an OS
+ #
+ # The menu has every language in Ui/Lang/, one file each (listed in
+-# Ui/Lang/Languages.h). Scripts/mkfont.py makes its font faces at build time
++# Ui/Lang/Languages.h). Scripts/typeface.py subsets WenKai at build time
+ # with just the characters those strings use (needs fontTools: pip install
+-# fonttools): Montserrat at two weights from Assets/Montserrat-Variable.ttf for
+-# Latin, Greek and Cyrillic, and a CJK face from
+-# Assets/SourceHanSansSC-Normal.otf for the rest.
++# fonttools). Both subsets keep the previous launcher's TrueType outlines.
+ # The ABL image is 512 KiB and the abl partition 1 MiB, so the program is
+ # kept small.
+ #
+@@ -78,8 +76,8 @@
+ OWN_FLAGS := $(BASE_FLAGS) $(DEFINES) $(foreach d,$(EDK2_INCLUDES),-isystem $(EDK2)/$(d)) \
+ 	-Wall -Wextra -Wno-unused-parameter -Werror -MMD -MP
+ 
+-FONT := $(OBJ)/montserrat.oablf
+-CJK_FONT := $(OBJ)/cjk-sc.oablf
++FONT := $(OBJ)/wenkai.ttf
++CJK_FONT := $(OBJ)/wenkai-cjk.ttf
+ LANG_SRCS := $(sort $(wildcard Ui/Lang/*.c))
+ ASSETS := Font=$(FONT) FontCjk=$(CJK_FONT)
+ 
+@@ -104,15 +102,15 @@
+ 	$(CC) $(OWN_FLAGS) -c $< -o $@
+ 
+ # The menu font: ASCII, a few symbols, and the letters the strings use.
+-$(FONT): Scripts/mkfont.py Assets/Montserrat-Variable.ttf $(LANG_SRCS)
++$(FONT): Scripts/typeface.py Scripts/mkfont.py Assets/LXGWWenKai-Regular.ttf $(LANG_SRCS)
+ 	@mkdir -p $(@D)
+-	$(PYTHON) Scripts/mkfont.py --primary Assets/Montserrat-Variable.ttf $(LANG_SRCS) > $@.tmp
++	$(PYTHON) -B Scripts/typeface.py core Assets/LXGWWenKai-Regular.ttf $(LANG_SRCS) > $@.tmp
+ 	@mv $@.tmp $@
+ 
+ # The CJK face: the characters the strings use that the menu font lacks.
+-$(CJK_FONT): Scripts/mkfont.py Assets/SourceHanSansSC-Normal.otf $(FONT) $(LANG_SRCS)
++$(CJK_FONT): Scripts/typeface.py Scripts/mkfont.py Assets/LXGWWenKai-Regular.ttf $(FONT) $(LANG_SRCS)
+ 	@mkdir -p $(@D)
+-	$(PYTHON) Scripts/mkfont.py Assets/SourceHanSansSC-Normal.otf $(FONT) $(LANG_SRCS) > $@.tmp
++	$(PYTHON) -B Scripts/typeface.py rest Assets/LXGWWenKai-Regular.ttf $(LANG_SRCS) > $@.tmp
+ 	@mv $@.tmp $@
+ 
+ $(OBJ)/$(VARIANT)/assets.c: Scripts/bin2c.py $(FONT) $(CJK_FONT)
+--- a/Gfx/Font.c
++++ b/Gfx/Font.c
+@@ -4,35 +4,54 @@
+  */
+ 
+ /**
+-  Font - the menu font at any size, with fallback faces for missing
+-  characters (the CJK glyphs for the Chinese and Korean strings).
+-
+-  .oablf format, little-endian:
+-    "OABF", u16 version (1), u16 units per em, i16 ascender, i16 descender,
+-    i16 cap height, u16 character count N, u16 weight count W
+-    N x u16 code points, sorted
+-    W x N glyph records: u16 advance, i16 x0 y0 x1 y1, u32 outline offset.
+-      An advance of 0xffff means the weight uses the first weight's glyph.
+-    Outlines: an op byte (0 move, 1 line, 2 quadratic, 3 cubic, 4 close,
+-      anything else ends the glyph) and its points. Each point is a zigzag
+-      LEB128 delta from the previous one, in font units.
++  Render only the two embedded, build-time WenKai subsets. Use the rasterizer
++  from kShimC's LVGL tiny_ttf backend. Keep the OpenABL layout and glyph cache.
+ */
+-
+ #include "Gfx/Gfx.h"
+ #include "Base/Memory.h"
+ 
+-#define RECORD    14
+-#define ABSENT    0xffff
++#define STBTT_STATIC
++#define STB_TRUETYPE_IMPLEMENTATION
++#define STBTT_HEAP_FACTOR_SIZE_32 50
++#define STBTT_HEAP_FACTOR_SIZE_128 20
++#define STBTT_HEAP_FACTOR_SIZE_DEFAULT 10
++#define STBTT_malloc(n, u) ((void)(u), AllocatePool (n))
++#define STBTT_free(p, u) ((void)(u), FreePool (p))
++#define STBTT_ifloor(x) ((int)__builtin_floorf (x))
++#define STBTT_iceil(x) ((int)__builtin_ceilf (x))
++#define STBTT_sqrt(x) __builtin_sqrtf (x)
++#define STBTT_pow(x, y) __builtin_pow ((x), (y))
++#define STBTT_fmod(x, y) __builtin_fmod ((x), (y))
++#define STBTT_cos(x) __builtin_cos (x)
++#define STBTT_acos(x) __builtin_acos (x)
++#define STBTT_fabs(x) __builtin_fabsf (x)
++#define STBTT_memcpy __builtin_memcpy
++#define STBTT_memset __builtin_memset
++#define STBTT_strlen __builtin_strlen
++#ifdef OABL_UEFI
++#define STBTT_assert(x) ((void)0)
++#endif
++#ifdef __clang__
++#pragma clang fp contract(off)
++#endif
++#pragma GCC diagnostic push
++#pragma GCC diagnostic ignored "-Wunused-function"
++#include "Gfx/stb_truetype_htcw.h"
++#pragma GCC diagnostic pop
++
++extern CONST UINT8 gOablAssetFont[];
++extern CONST UINTN gOablAssetFontSize;
++extern CONST UINT8 gOablAssetFontCjk[];
++extern CONST UINTN gOablAssetFontCjkSize;
++
+ #define MAX_FONTS 48
+ #define MAX_FACES 2
+ 
+ typedef struct _FACE {
+-  CONST UINT8 *Data;
+-  UINTN        Size;
+-  UINT32       Chars, Weights;
+-  UINTN        CharsAt, RecordsAt, OutlinesAt;
+-  float        UnitsPerEm;
+-  INT16        Ascender, Descender, CapHeight;
++  stbtt_fontinfo Info;
++  UINT32         Chars;
++  float          UnitsPerEm;
++  INT32          Ascender, Descender, CapHeight;
+ } FACE;
+ 
+ // The font, then its fallbacks. The first face gives the metrics.
+@@ -50,25 +69,8 @@
+ STATIC FONT  mFonts[MAX_FONTS];
+ STATIC UINTN mFontCount;
+ 
+-STATIC UINT16
+-U16At (
+-  IN CONST FACE *Face,
+-  IN UINTN       Offset
+-)
+-{
+-  return (UINT16)(Face->Data[Offset] | Face->Data[Offset + 1] << 8);
+-}
+-
+-STATIC INT16
+-I16At (
+-  IN CONST FACE *Face,
+-  IN UINTN       Offset
+-)
+-{
+-  return (INT16)U16At (Face, Offset);
+-}
+-
+-// Fails if Data isn't a .oablf file.
++// stb_truetype assumes trusted data. Never let it parse storage or a font
++// supplied by a caller. The builder checks the source file and both subsets.
+ STATIC BOOLEAN
+ Parse (
+   IN CONST UINT8 *Data,
+@@ -76,25 +78,27 @@
+   OUT FACE       *Face
+ )
+ {
+-  if (Size < 18 || Data[0] != 'O' || Data[1] != 'A' || Data[2] != 'B' ||
+-      Data[3] != 'F') {
++  if ((Face == &mFaces[0] && (Data != gOablAssetFont || Size != gOablAssetFontSize)) ||
++      (Face == &mFaces[1] && (Data != gOablAssetFontCjk || Size != gOablAssetFontCjkSize))) {
+     return FALSE;
+   }
+-  *Face = (FACE){.Data = Data, .Size = Size};
+-  if (U16At (Face, 4) != 1) {
++  *Face = (FACE){0};
++  if (!stbtt_InitFont (&Face->Info, Data, 0) || !Face->Info.glyf ||
++      Face->Info.numGlyphs < 1 || Face->Info.numGlyphs > 65535) {
+     return FALSE;
+   }
+-  Face->UnitsPerEm = U16At (Face, 6);
+-  Face->Ascender   = I16At (Face, 8);
+-  Face->Descender  = I16At (Face, 10);
+-  Face->CapHeight  = I16At (Face, 12);
+-  Face->Chars      = U16At (Face, 14);
+-  Face->Weights    = U16At (Face, 16);
+-  Face->CharsAt    = 18;
+-  Face->RecordsAt  = Face->CharsAt + Face->Chars * 2;
+-  Face->OutlinesAt =
+-    Face->RecordsAt + (UINTN)Face->Weights * Face->Chars * RECORD;
+-  return Face->Weights && Face->UnitsPerEm > 0 && Size >= Face->OutlinesAt;
++  Face->Chars = (UINT32)Face->Info.numGlyphs;
++  Face->UnitsPerEm = (float)ttUSHORT (Face->Info.data, Face->Info.head + 18);
++  int A, D, Gap;
++  stbtt_GetFontVMetrics (&Face->Info, &A, &D, &Gap);
++  Face->Ascender = A;
++  Face->Descender = D;
++  UINTN Os = stbtt__find_table (Face->Info.data, 0, "OS/2");
++  if (!Os || Os > Size || Size - Os < 90) {
++    return FALSE;
++  }
++  Face->CapHeight = ttSHORT (Face->Info.data, (UINT32)Os + 88);
++  return Face->UnitsPerEm == 1000 && Face->CapHeight > 0;
+ }
+ 
+ BOOLEAN
+@@ -121,53 +125,17 @@
+   return TRUE;
+ }
+ 
+-// Returns the index of CodePoint in Face, or -1.
+ STATIC INT32
+ IndexOf (
+   IN CONST FACE *Face,
+   IN UINT32      CodePoint
+ )
+ {
+-  UINT32 Low  = 0;
+-  UINT32 High = Face->Chars;
+-
+-  while (Low < High) {
+-    UINT32 Mid   = (Low + High) / 2;
+-    UINT16 Entry = U16At (Face, Face->CharsAt + Mid * 2);
+-    if (Entry == CodePoint) {
+-      return (INT32)Mid;
+-    }
+-    if (Entry < CodePoint) {
+-      Low = Mid + 1;
+-    } else {
+-      High = Mid;
+-    }
+-  }
+-  return -1;
+-}
+-
+-STATIC UINTN
+-Record (
+-  IN CONST FACE *Face,
+-  IN UINT32      Weight,
+-  IN UINT32      Index
+-)
+-{
+-  return Face->RecordsAt + ((UINTN)Weight * Face->Chars + Index) * RECORD;
+-}
+-
+-// Uses Weight's own table if it has the glyph, else the first weight's.
+-STATIC UINT32
+-WeightOf (
+-  IN CONST FACE *Face,
+-  IN FONT_WEIGHT Weight,
+-  IN UINT32      Index
+-)
+-{
+-  UINT32 Want =
+-    (UINT32)Weight < Face->Weights ? (UINT32)Weight : Face->Weights - 1;
+-  return Want > 0 && U16At (Face, Record (Face, Want, Index)) != ABSENT ? Want
+-                                                                        : 0;
++  if (CodePoint > 0x10ffff) {
++    return -1;
++  }
++  int Index = stbtt_FindGlyphIndex (&Face->Info, (int)CodePoint);
++  return Index > 0 && (UINT32)Index < Face->Chars ? Index : -1;
+ }
+ 
+ STATIC FONT *
+@@ -197,147 +165,83 @@
+   return Font;
+ }
+ 
+-// Sets the glyph's advance and box at the font's size. The box is rounded
+-// outwards, with y running down from the baseline.
++STATIC INT32
++StrokeRadius (IN CONST FONT *Font)
++{
++  if (Font->Weight != FONT_WEIGHT_MEDIUM) {
++    return 0;
++  }
++  return Font->Size >= 72 ? 2 : 1;
++}
++
++STATIC UINT8
++MaxCoverage (IN UINT8 A, IN UINT8 B)
++{
++  return A > B ? A : B;
++}
++
+ STATIC VOID
+ Measure (
+-  IN CONST FACE  *Face,
+-  IN CONST FONT  *Font,
+-  IN UINT32       Index,
++  IN CONST FACE *Face,
++  IN CONST FONT *Font,
++  IN UINT32      Index,
+   OUT FONT_GLYPH *Glyph
+ )
+ {
+-  UINTN At    = Record (Face, WeightOf (Face, Font->Weight, Index), Index);
+-  float Scale = Font->Size / Face->UnitsPerEm;
+-  INT16 X0    = I16At (Face, At + 2);
+-  INT16 Y0    = I16At (Face, At + 4);
+-  INT16 X1    = I16At (Face, At + 6);
+-  INT16 Y1    = I16At (Face, At + 8);
+-
++  float Scale = stbtt_ScaleForMappingEmToPixels (&Face->Info, Font->Size);
++  int X0, Y0, X1, Y1, Advance, Lsb;
++  stbtt_GetGlyphBitmapBox (&Face->Info, Index, Scale, Scale, &X0, &Y0, &X1, &Y1);
++  stbtt_GetGlyphHMetrics (&Face->Info, Index, &Advance, &Lsb);
++  INT32 Radius = X0 < X1 && Y0 < Y1 ? StrokeRadius (Font) : 0;
++  INT32 Edge = Radius > 0;
++  Glyph->Left = (INT16)(X0 - Radius);
++  // Retain tiny_ttf's sampling and baseline inside the padded mask.
++  Glyph->Top = (INT16)(Y0 - 1 - Edge);
++  Glyph->W = (UINT16)(X1 - X0 + 1 + 2 * Radius);
++  Glyph->H = (UINT16)(Y1 - Y0 + 1 + 2 * Edge);
++  Glyph->Advance = FloorF (Advance * Scale + 0.5f);
+   Glyph->Measured = TRUE;
+-  Glyph->Advance  = (float)U16At (Face, At) * Scale;
+-  if (X0 >= X1 || Y0 >= Y1) {
+-    return;
+-  }
+-  float MinX  = FloorF (X0 * Scale);
+-  float MinY  = FloorF (-Y1 * Scale);
+-  Glyph->Left = (INT16)MinX;
+-  Glyph->Top  = (INT16)MinY;
+-  Glyph->W    = (UINT16)(CeilF (X1 * Scale) - MinX);
+-  Glyph->H    = (UINT16)(CeilF (-Y0 * Scale) - MinY);
+-}
+-
+-// Read position in the outlines, and the current point.
+-typedef struct _CURSOR {
+-  UINTN Offset;
+-  INT32 X, Y;
+-} CURSOR;
+-
+-// Reads the next point, two zigzag LEB128 deltas from the current one.
+-STATIC VOID
+-NextPoint (
+-  IN CONST FACE *Face,
+-  IN OUT CURSOR *Cursor
+-)
+-{
+-  for (INT32 Axis = 0; Axis < 2; Axis++) {
+-    UINT32 Zigzag = 0;
+-    UINT32 Shift  = 0;
+-    while (Cursor->Offset < Face->Size) {
+-      UINT8 Byte = Face->Data[Cursor->Offset++];
+-      Zigzag |= (UINT32)(Byte & 0x7f) << Shift;
+-      Shift += 7;
+-      if (!(Byte & 0x80)) {
+-        break;
+-      }
+-    }
+-    INT32 Delta = (INT32)(Zigzag >> 1) ^ -(INT32)(Zigzag & 1);
+-    if (Axis == 0) {
+-      Cursor->X += Delta;
+-    } else {
+-      Cursor->Y += Delta;
+-    }
+-  }
+-}
+-
+-// Rasterises glyph Index. Glyph->Mask stays NULL if memory runs out.
++}
++
+ STATIC VOID
+ Draw (
+-  IN CONST FACE     *Face,
+-  IN CONST FONT     *Font,
+-  IN UINT32          Index,
++  IN CONST FACE *Face,
++  IN CONST FONT *Font,
++  IN UINT32      Index,
+   IN OUT FONT_GLYPH *Glyph
+ )
+ {
+-  UINTN   At     = Record (Face, WeightOf (Face, Font->Weight, Index), Index);
+-  float   Scale  = Font->Size / Face->UnitsPerEm;
+-  RASTER  Raster = {.W = Glyph->W, .H = Glyph->H};
+-  CURSOR  Cursor = {.Offset =
+-                      Face->OutlinesAt + (U16At (Face, At + 10) |
+-                                          (UINT32)U16At (Face, At + 12) << 16)};
+-  float   LastX  = 0;
+-  float   LastY  = 0;
+-  float   StartX = 0;
+-  float   StartY = 0;
+-  BOOLEAN Open   = FALSE;
+-
+-  Raster.Cells =
+-    AllocateZeroArray (RasterCells (Glyph->W, Glyph->H), sizeof (float));
+-  Glyph->Mask = AllocatePool ((UINTN)Glyph->W * Glyph->H);
+-  if (!Raster.Cells || !Glyph->Mask) {
+-    FreePool (Raster.Cells);
+-    FreePool (Glyph->Mask);
+-    Glyph->Mask = NULL;
++  float Scale = stbtt_ScaleForMappingEmToPixels (&Face->Info, Font->Size);
++  Glyph->Mask = AllocateZeroArray (Glyph->W, Glyph->H);
++  if (!Glyph->Mask) {
+     return;
+   }
+-// The cursor's point, in pixels within the glyph box.
+-#define PX(Point) ((float)(Point).X * Scale - Glyph->Left)
+-#define PY(Point) ((float)-(Point).Y * Scale - Glyph->Top)
+-  while (Cursor.Offset < Face->Size) {
+-    UINT8 Op = Face->Data[Cursor.Offset++];
+-    if (Op == 0) {
+-      NextPoint (Face, &Cursor);
+-      LastX = StartX = PX (Cursor);
+-      LastY = StartY = PY (Cursor);
+-      Open           = TRUE;
+-    } else if (Op == 1) {
+-      NextPoint (Face, &Cursor);
+-      RasterLine (&Raster, LastX, LastY, PX (Cursor), PY (Cursor));
+-      LastX = PX (Cursor), LastY = PY (Cursor);
+-    } else if (Op == 2) {
+-      NextPoint (Face, &Cursor);
+-      float X1 = PX (Cursor);
+-      float Y1 = PY (Cursor);
+-      NextPoint (Face, &Cursor);
+-      RasterQuad (&Raster, LastX, LastY, X1, Y1, PX (Cursor), PY (Cursor));
+-      LastX = PX (Cursor), LastY = PY (Cursor);
+-    } else if (Op == 3) {
+-      NextPoint (Face, &Cursor);
+-      float X1 = PX (Cursor);
+-      float Y1 = PY (Cursor);
+-      NextPoint (Face, &Cursor);
+-      float X2 = PX (Cursor);
+-      float Y2 = PY (Cursor);
+-      NextPoint (Face, &Cursor);
+-      RasterCubic (
+-        &Raster, LastX, LastY, X1, Y1, X2, Y2, PX (Cursor), PY (Cursor)
+-      );
+-      LastX = PX (Cursor), LastY = PY (Cursor);
+-    } else {
+-      // An explicit close, or the implicit one at the end.
+-      if (Open) {
+-        RasterLine (&Raster, LastX, LastY, StartX, StartY);
++  INT32 Radius = Glyph->W > 1 && Glyph->H > 1 ? StrokeRadius (Font) : 0;
++  INT32 Edge = Radius > 0;
++  INT32 W = Glyph->W, H = Glyph->H;
++  stbtt_MakeGlyphBitmap (&Face->Info, Glyph->Mask + Edge * W + Radius,
++                         W - 2 * Radius, H - 2 * Edge, W, Scale, Scale, Index);
++  // Spread the stroke in place without changing the glyph advance. Each
++  // pass reads its neighbour before that neighbour has been overwritten.
++  for (INT32 Step = 0; Step < Radius; Step++) {
++    for (INT32 Y = 1; Y + 1 < H; Y++) {
++      UINT8 *Row = Glyph->Mask + Y * W;
++      for (INT32 X = 0; X + 1 < W; X++) {
++        Row[X] = MaxCoverage (Row[X], Row[X + 1]);
+       }
+-      Open = FALSE;
+-      if (Op != 4) {
+-        break;
++      for (INT32 X = W - 1; X > 0; X--) {
++        Row[X] = MaxCoverage (Row[X], Row[X - 1]);
+       }
+     }
+   }
+-#undef PX
+-#undef PY
+-  RasterMask (&Raster, Glyph->Mask, Glyph->W);
+-  FreePool (Raster.Cells);
++  if (Edge) {
++    for (INT32 At = 0; At < (H - 1) * W; At++) {
++      Glyph->Mask[At] = MaxCoverage (Glyph->Mask[At], Glyph->Mask[At + W] / 2);
++    }
++    for (INT32 At = H * W - 1; At >= W; At--) {
++      Glyph->Mask[At] = MaxCoverage (Glyph->Mask[At], Glyph->Mask[At - W] / 2);
++    }
++  }
+ }
+ 
+ CONST FONT_GLYPH *
+--- a/Gfx/Gfx.h
++++ b/Gfx/Gfx.h
+@@ -177,9 +177,8 @@
+ VOID
+ IconsReset (VOID);
+ 
+-// The menu font at any size, read in place from the .oablf faces the build
+-// makes: Montserrat at two weights, plus a CJK face for the characters it
+-// lacks. Glyphs are measured and rasterised on first use and kept.
++// The embedded WenKai subsets keep their original spacing. Medium uses a
++// slightly wider stroke. Glyphs are cached on demand.
+ 
+ typedef enum { FONT_WEIGHT_REGULAR, FONT_WEIGHT_MEDIUM } FONT_WEIGHT;
+ 
+@@ -192,14 +191,14 @@
+   UINT8 *Mask;    // W x H coverage, once drawn
+ } FONT_GLYPH;
+ 
+-// Data must stay in place. Fails if it isn't a .oablf file.
++// Only the compiled-in core asset and its exact size are accepted.
+ BOOLEAN
+ FontLoad (
+   IN CONST UINT8 *Data,
+   IN UINTN        Size
+ );
+ 
+-// Adds a fallback face for missing characters. Data must stay in place.
++// Only the compiled-in second asset and its exact size are accepted.
+ BOOLEAN
+ FontAddFallback (
+   IN CONST UINT8 *Data,
+--- a/View/Frame.c
++++ b/View/Frame.c
+@@ -372,29 +372,31 @@
+   IN INT32        H,
+   IN CONST UINT8 *Data,
+   IN UINT32       Rgb,
+-  IN UINT8        Opacity
++  IN UINT8        Opacity,
++  IN UINT8        Transparent
+ )
+ {
+   BOX Area = Intersect ((BOX){X, Y, X + W, Y + H}, Clip);
+ 
+   for (INT32 Line = Area.Y0; Line < Area.Y1; Line++) {
+     UINT32      *Row   = mFrame.Pixels + (UINTN)Line * mFrame.W;
+-    CONST UINT8 *Cover = Data + (UINTN)(Line - Y) * W - X;
++    CONST UINT8 *Cover = Data + (UINTN)(Line - Y) * W;
+     for (INT32 Column = Area.X0; Column < Area.X1; Column++) {
+-      UINT32 Mix = Cover[Column];
++      UINT32 Mix = Cover[Column - X];
+       if (Opacity < OPAQUE) {
+         Mix = Mix * Opacity >> 8;
+       }
+       if (Mix >= OPAQUE) {
+         Row[Column] = Rgb;
+-      } else if (Mix) {
++      } else if (Mix > Transparent) {
+         Row[Column] = MixPixel (Row[Column], Rgb, Mix);
+       }
+     }
+   }
+ }
+ 
+-// Draws a text command's glyphs inside Clip.
++// kShim's LVGL ARGB path treats alpha <= LV_OPA_MIN (2) as transparent.
++// Apply this only to text. The original icon masks keep their full range.
+ STATIC VOID
+ DrawGlyphs (
+   IN BOX                   Clip,
+@@ -414,7 +416,7 @@
+     if (Glyph && Glyph->Mask) {
+       BlendMask (
+         Clip, X + Glyph->Left, Baseline + Glyph->Top, Glyph->W, Glyph->H,
+-        Glyph->Mask, ColorOf (Text->color), Text->color.a
++        Glyph->Mask, ColorOf (Text->color), Text->color.a, 2
+       );
+     }
+     X += Glyph ? (INT32)RoundF (Glyph->Advance) : 0;
+@@ -450,7 +452,7 @@
+     if (Mask && Command->icon.color.a) {
+       BlendMask (
+         Clip, Command->icon.rect.x, Command->icon.rect.y, Mask->W, Mask->H,
+-        Mask->Data, ColorOf (Command->icon.color), Command->icon.color.a
++        Mask->Data, ColorOf (Command->icon.color), Command->icon.color.a, 0
+       );
+     }
+     break;

@@ -1,0 +1,596 @@
+--- a/View/View.c
++++ b/View/View.c
+@@ -27,26 +27,24 @@
+ extern CONST UINT8 gOablAssetFontCjk[];
+ extern CONST UINTN gOablAssetFontCjkSize;
+ 
+-// Theme. The menu is dark because most panels are OLED and it is used in
+-// dim rooms; pure black keeps OLED pixels off.
+-
+-#define THEME_CARD        0x171716
+-#define THEME_RAISED      0x1C1C1B
+-#define THEME_LINE        0x2A2A28
+-#define THEME_TEXT        0xF1EFE8
+-#define THEME_TEXT2       0xB4B2A9
+-#define THEME_TEXT3       0x888780
+-#define THEME_ACCENT      0x5DCAA5
+-#define THEME_ACCENT_BG   0x085041
+-#define THEME_ACCENT_TEXT 0xE1F5EE
++// Five-generation Freedom launcher, kShimC STAR_CHART palette.
++#define THEME_NIGHT       0x0E1B31
++#define THEME_CARD        0x12253E
++#define THEME_RAISED      0x192F4C
++#define THEME_LINE        0x375370
++#define THEME_TEXT        0xF0E8D6
++#define THEME_TEXT2       0xB4BED0
++#define THEME_TEXT3       0xAEBFD7
++#define THEME_ACCENT      0xE6C477
++#define THEME_ACCENT_BG   0x223E63
++#define THEME_ACCENT_TEXT 0xF0E8D6
+ #define THEME_DANGER      0xF09595
+ #define THEME_DANGER_BG   0x501313
+ #define THEME_DANGER_FILL 0xE24B4A
+ #define THEME_DANGER_TEXT 0xFCEBEB
+-#define THEME_BUTTON      0x2A2A28
+-#define THEME_TOAST       0x2C2C2A
+-// The red of "ABL" in the wordmark.
+-#define THEME_BRAND 0xFF5555
++#define THEME_BUTTON      0x304F73
++#define THEME_TOAST       0x304F73
++#define THEME_BRAND THEME_ACCENT
+ 
+ // An animation makes a frame at most this often.
+ #define FRAME_MS        16
+@@ -123,7 +121,7 @@
+   );
+ }
+ 
+-// TakeTop, TakeBottom and TakeLeft split R, clamped to its size.
++// TakeTop and TakeBottom split R, clamped to its size.
+ STATIC VOID
+ TakeTop (
+   IN RECT   R,
+@@ -148,19 +146,6 @@
+   H       = Imin (Imax (H, 0), R.H);
+   *Rest   = Rect (R.X, R.Y, R.W, R.H - H);
+   *Bottom = Rect (R.X, R.Y + R.H - H, R.W, H);
+-}
+-
+-STATIC VOID
+-TakeLeft (
+-  IN RECT   R,
+-  IN INT32  W,
+-  OUT RECT *Left,
+-  OUT RECT *Rest
+-)
+-{
+-  W     = Imin (Imax (W, 0), R.W);
+-  *Left = Rect (R.X, R.Y, W, R.H);
+-  *Rest = Rect (R.X + W, R.Y, R.W - W, R.H);
+ }
+ 
+ STATIC float
+@@ -236,6 +221,24 @@
+   return (INT32)RoundF (Units * mView.Unit);
+ }
+ 
++// The previous STAR_CHART renderer used 42, 28 and 20 px at 720p, with a
++// 2x ceiling. Keep OpenABL's geometry independent of the font metrics.
++// Use the same status face for secondary values, version, and metadata.
++STATIC float
++StarFontPx (IN float Size)
++{
++  INT32 Short = Imin (mView.W, mView.H);
++  if (Short < 720) {
++    return ToPx (Size);
++  }
++  INT32 Q = Imin (Short * 256 / 720, 512);
++  float Nominal = Size <= 13.5f ? (Size < 12.5f ? Size * 1.6f : 20.0f)
++                : Size <= 15.0f ? 28.0f
++                : Size < 18.0f ? 28 + (Size - 15.0f) * (14.0f / 3.0f)
++                : Size <= 20.0f ? 42.0f : Size * (42.0f / 20.0f);
++  return RoundF (Nominal * Q / 256.0f);
++}
++
+ // Adds the Size bytes at Data to Hash (FNV-1a).
+ STATIC UINT32
+ Digest (
+@@ -469,6 +472,28 @@
+   mu_pop_clip_rect (mView.Ctx);
+ }
+ 
++// Give short CJK labels and small explanatory text the stronger face.
++STATIC CONST TEXT_FONT *
++LabelFont (
++  IN CONST CHAR8 *String,
++  IN float        Size,
++  IN FONT_WEIGHT  Weight
++)
++{
++  if (Weight == FONT_WEIGHT_REGULAR) {
++    UINTN Length;
++    for (; *String; String += Length) {
++      UINT32 Code = Utf8Next (String, &Length);
++      if ((Code >= 0x3400 && Code <= 0x9FFF) ||
++          (Code >= 0xF900 && Code <= 0xFAFF)) {
++        Weight = FONT_WEIGHT_MEDIUM;
++        break;
++      }
++    }
++  }
++  return TextFont (StarFontPx (Size), Weight);
++}
++
+ // Draws String in R at Size layout units, vertically centred on its cap
+ // height and cut short with an ellipsis to R's width, clipped to its line.
+ STATIC VOID
+@@ -481,8 +506,8 @@
+   IN ALIGN        Align
+ )
+ {
+-  CONST TEXT_FONT *Font     = TextFont (ToPx (Size), Weight);
+-  float            Baseline = CenterY (R) + FontCapHeight (ToPx (Size)) / 2;
++  CONST TEXT_FONT *Font     = LabelFont (String, Size, Weight);
++  float            Baseline = CenterY (R) + FontCapHeight (StarFontPx (Size)) / 2;
+   INT32            W        = Imax (R.W, 1);
+   CHAR8            Fitted[320];
+ 
+@@ -502,7 +527,7 @@
+   IN FONT_WEIGHT  Weight
+ )
+ {
+-  return (float)TextWidth (TextFont (ToPx (Size), Weight), String, MAX_UINTN);
++  return (float)TextWidth (LabelFont (String, Size, Weight), String, MAX_UINTN);
+ }
+ 
+ STATIC INT32
+@@ -514,7 +539,7 @@
+ )
+ {
+   return (INT32)TextWrap (
+-    TextFont (ToPx (Size), Weight), String, (INT32)Width, NULL, 0
++    LabelFont (String, Size, Weight), String, (INT32)Width, NULL, 0
+   );
+ }
+ 
+@@ -534,7 +559,7 @@
+   IN ALIGN        Align
+ )
+ {
+-  CONST TEXT_FONT *Font    = TextFont (ToPx (Size), Weight);
++  CONST TEXT_FONT *Font    = LabelFont (String, Size, Weight);
+   INT32            Pitch   = (INT32)RoundF (LineH);
+   INT32            W       = (INT32)Width;
+   INT32            Left    = (INT32)RoundF (X);
+@@ -547,7 +572,7 @@
+   CHAR8            Dotted[512];
+   TEXT_SPAN        Lines[16];
+ 
+-  First = (INT32)RoundF (Y + LineH / 2 + FontCapHeight (ToPx (Size)) / 2);
++  First = (INT32)RoundF (Y + LineH / 2 + FontCapHeight (StarFontPx (Size)) / 2);
+   Top   = First - (Font->LineH - Font->Base);
+   for (CONST CHAR8 *Char = String; *Char; Char++) {
+     Letters += ((UINT8)*Char & 0xc0) != 0x80;
+@@ -690,6 +715,8 @@
+     );
+   }
+ }
++
++#include "View/StarChart.h"
+ 
+ // Draws a list row.
+ STATIC VOID
+@@ -726,8 +753,9 @@
+     Foreground = THEME_TEXT, IconColor = THEME_TEXT2, ValueColor = THEME_TEXT2;
+   }
+   if (Selected) {
+-    RoundRect (Row, 8, Background);
+-    Ring (Row, 8, 1.5f, Edge);
++    RECT Box = Inset (Row, Imax (1, ToPxInt (1.4f)));
++    RoundRect (Box, 7, Background);
++    Ring (Box, 7, 1.15f, Edge);
+   }
+ 
+   float X   = (float)Row.X;
+@@ -788,62 +816,48 @@
+     Rectf (X, Cy - H / 2, FreedomW + ToPx (2), H), "Freedom", Size,
+     FONT_WEIGHT_MEDIUM, THEME_TEXT, ALIGN_LEFT
+   );
++  // WenKai's A can extend to the left of the pen. Give both spans the
++  // whole wordmark as a clip, keeping the coloured suffix right aligned.
+   TextIn (
+-    Rectf (X + FreedomW, Cy - H / 2, AblW + ToPx (2), H), "ABL", Size,
+-    FONT_WEIGHT_MEDIUM, THEME_BRAND, ALIGN_LEFT
+-  );
+-}
+-
+-// The wordmark, the version in a chip and the battery group at the right.
++    Rectf (X + FreedomW - ToPx (2), Cy - H / 2, AblW + ToPx (2), H), "ABL",
++    Size, FONT_WEIGHT_MEDIUM, THEME_BRAND, ALIGN_RIGHT
++  );
++}
++
++// The product version belongs to FreedomABL. The firmware may report a
++// different ABL version via the host, which belongs in device information.
+ STATIC VOID
+ HeaderDraw (IN CONST APP *A)
+ {
+-  RECT    R           = mView.Header;
+-  RECT    Chip;
+-  CHAR8   Version[48] = "v";
+-  CHAR8   Text[16];
+-  float   ChipW;
+-  float   ChipH    = ToPx (24);
+-  float   Gap      = ToPx (10);
+-  float   IconSize = ToPx (16);
+-  float   IconGap  = ToPx (6);
+-  float   ChipLeft;
+-  float   ChipRoom;
+-  float   BatteryTextW;
+-  float   BatteryW;
+-  float   BatteryX;
+-  float   ChipX;
+-  float   X;
++  CONST CHAR8 *Version = "v" MENU_VERSION;
++  RECT R = mView.Header;
++  CHAR8 Percent[16];
++  CONST CHAR8 *Text = gStrings->Unknown;
++  float Gap = ToPx (7);
++  float IconSize = ToPx (16), IconGap = ToPx (6);
++  float Size = 24, VersionSize = 13, X;
+   BOOLEAN Charging = A->Battery.Known && A->Battery.Charging;
+-
+-  Wordmark ((float)R.X, CenterY (R), 20);
+-  AsciiStrAppend (Version, sizeof (Version), A->Version);
+   if (A->Battery.Known) {
+-    SPrint (Text, sizeof (Text), "%u%%", A->Battery.Percent);
+-  } else {
+-    SPrint (Text, sizeof (Text), "--%%");
+-  }
+-  ChipW = Measure (Version, 12.5f, FONT_WEIGHT_REGULAR) + ToPx (20);
+-  BatteryTextW = Measure (Text, 12.5f, FONT_WEIGHT_REGULAR) + 1;
+-  BatteryW = IconSize + IconGap + BatteryTextW;
+-  if (Charging) {
+-    BatteryW += IconSize + IconGap;
+-  }
+-  BatteryX = (float)Right (R) - BatteryW;
+-  ChipLeft = (float)R.X + WordmarkWidth (20) + Gap;
+-  ChipRoom = BatteryX - Gap - ChipLeft;
+-  if (ChipRoom < 0) {
+-    ChipRoom = 0;
+-  }
+-  if (ChipW > ChipRoom) {
+-    ChipW = ChipRoom;
+-  }
+-  ChipX   = BatteryX - Gap - ChipW;
+-  Chip    = Rectf (ChipX, CenterY (R) - ChipH / 2, ChipW, ChipH);
+-  if (ChipW > 0) {
+-    Ring (Chip, 12, 1, THEME_LINE);
+-    TextIn (Chip, Version, 12.5f, FONT_WEIGHT_REGULAR, THEME_TEXT2, ALIGN_CENTER);
+-  }
++    SPrint (Percent, sizeof (Percent), "%u%%", A->Battery.Percent);
++    Text = Percent;
++  }
++  float BatteryTextW = Measure (Text, 12.5f, FONT_WEIGHT_REGULAR) + 1;
++  float BatteryW = BatteryTextW + (Charging ? 2 : 1) * (IconSize + IconGap);
++  float BatteryX = (float)Right (R) - BatteryW;
++
++  INT32 Mark = ToPxInt (26);
++  StarDraw (0,Rect (R.X, R.Y+ToPxInt (3), Mark, ToPxInt (29)));
++  R.X += Mark+ToPxInt (6);
++  R.W -= Mark+ToPxInt (6);
++  float Available = BatteryX - R.X - 2 * Gap;
++  float VersionW = Measure (Version, VersionSize, FONT_WEIGHT_REGULAR) + ToPx (2);
++  while (Size > 14 && WordmarkWidth (Size) + VersionW > Available) Size--;
++  float TitleW = WordmarkWidth (Size);
++  Wordmark ((float)R.X, CenterY (R), Size);
++  TextIn (Rectf (R.X + TitleW + Gap, R.Y + ToPx (2), VersionW, R.H),
++          Version, VersionSize, FONT_WEIGHT_REGULAR, THEME_TEXT2, ALIGN_LEFT);
++  Fill (Rect (R.X,Bottom (R)-ToPxInt (1),(INT32)(TitleW*0.9f),Imax (ToPxInt (1),1)),THEME_ACCENT,255);
++  Fill (Rect (R.X+ToPxInt (7),Bottom (R)+ToPxInt (2),(INT32)(TitleW*0.65f),1),THEME_ACCENT,200);
+ 
+   X = BatteryX;
+   Icon (ICON_BATTERY, X + IconSize / 2, CenterY (R), IconSize, THEME_TEXT2);
+@@ -897,6 +911,11 @@
+   }
+   Total += Gap * (float)(Count - 1);
+   float X = CenterX (R) - Total / 2;
++  INT32 Ridge = Imin (ToPxInt (90), (INT32)X-R.X-ToPxInt (20));
++  if (Ridge > ToPxInt (32)) {
++    StarDraw (2, Rect (R.X, R.Y+ToPxInt (5), Ridge, ToPxInt (17)));
++    StarDraw (3, Rect (Right (R)-Ridge, R.Y+ToPxInt (5), Ridge, ToPxInt (17)));
++  }
+   for (UINTN Index = 0; Index < Count; Index++) {
+     Icon (
+       Hints[Index].Icon, X + ToPx (6.5f), CenterY (R), ToPx (13), THEME_TEXT2
+@@ -1021,7 +1040,8 @@
+   Out[3] = (INFO_ROW){.Icon = ICON_SD_CARD, .Label = gStrings->SdCard};
+   AsciiStrCopy (
+     Out[3].Value, sizeof (Out[3].Value),
+-    OrElse (A->Info.SdCard, gStrings->NotInserted)
++    A->Info.SdCardUnchecked ? gStrings->Unknown :
++      OrElse (A->Info.SdCard, gStrings->NotInserted)
+   );
+   Out[4] = (INFO_ROW){.Icon = ICON_MONITOR, .Label = gStrings->InfoDisplay};
+   AsciiStrFromU64 (Out[4].Value, sizeof (Out[4].Value), A->PhysicalW);
+@@ -1035,7 +1055,7 @@
+   Out[5] = (INFO_ROW){.Icon = ICON_GAMEPAD, .Label = gStrings->InfoModel};
+   AsciiStrCopy (
+     Out[5].Value, sizeof (Out[5].Value),
+-    A->Settings.Model[0] ? A->Settings.Model : gStrings->NotSet
++    LangModelLabel (A->Settings.Model)
+   );
+ }
+ 
+@@ -1048,27 +1068,41 @@
+ )
+ {
+   INFO_ROW Rows[6];
+-  RECT     Inner   = Inset (R, ToPxInt (12));
+-  BOOLEAN  TwoLine = (float)mView.W / mView.Unit < 560;
+-  INT32    Y       = Inner.Y;
+-
+-  RoundRect (R, 12, THEME_CARD);
++  BOOLEAN TwoLine = (float)mView.W / mView.Unit < 560;
++  INT32 Pad = ToPxInt (TwoLine ? 9 : 10);
++  INT32 HeaderH = TwoLine ? 0 : ToPxInt (19);
++  INT32 RowH = ToPxInt (TwoLine ? 36 : 23);
++  INT32 Needed = 2 * Pad + HeaderH + 6 * RowH;
++
++  RoundRect (R, 8, THEME_CARD);
++  // Give the illustration only the space left AFTER six icon rows fit.
++  // Narrow landscape still uses OpenABL's stacked label/value pairs.
++  if (!TwoLine && R.H - Needed >= ToPxInt (48)) {
++    RECT Sky, Data;
++    TakeTop (R, R.H - Needed, &Sky, &Data);
++    INT32 H = Imin (Sky.H - Pad - ToPxInt (5), (Sky.W - 2 * Pad) * 5 / 12);
++    INT32 W = H * 12 / 5;
++    StarDraw (1, Rect (Sky.X + (Sky.W - W) / 2, Sky.Y + Pad, W, H));
++    R = Data;
++  }
++  RECT Inner = Inset (R, Pad);
++  INT32 Y = Inner.Y;
++  RowH = Imin (RowH, (Inner.H - HeaderH) / 6);
+   InfoRows (A, Rows);
+   if (!TwoLine) {
+     TextIn (
+-      Rect (Inner.X, Y, Inner.W, ToPxInt (22)), gStrings->SectionSystem, 12.5f,
+-      FONT_WEIGHT_MEDIUM, THEME_TEXT3, ALIGN_LEFT
++      Rect (Inner.X, Y, Inner.W, HeaderH), gStrings->SectionSystem, 12.5f,
++      FONT_WEIGHT_MEDIUM, THEME_ACCENT, ALIGN_LEFT
+     );
+-    Y += ToPxInt (22);
++    Y += HeaderH;
+   }
+   for (INT32 Index = 0; Index < 6; Index++) {
+-    INT32 RowH = ToPxInt (TwoLine ? 36 : 30);
+     if (Y + RowH > Bottom (Inner)) {
+       break;
+     }
+     RECT Row = Rect (Inner.X, Y, Inner.W, RowH);
+     Icon (
+-      Rows[Index].Icon, (float)Inner.X + ToPx (7), CenterY (Row), ToPx (14),
++      Rows[Index].Icon, (float)Inner.X + ToPx (7), CenterY (Row), ToPx (12),
+       THEME_TEXT3
+     );
+     INT32 TextX = Inner.X + ToPxInt (22);
+@@ -1224,6 +1258,20 @@
+   Fill (Bar, THEME_ACCENT, 255);
+ }
+ 
++// Both panes share the same top, bottom and width. Any odd pixel
++// goes into the centre gutter, so the outer margins stay symmetric.
++STATIC VOID
++SplitLandscape (
++  IN RECT   Body,
++  OUT RECT *Left,
++  OUT RECT *Right
++)
++{
++  INT32 Width = Imax (0, (Body.W - ToPxInt (14)) / 2);
++  *Left = Rect (Body.X, Body.Y, Width, Body.H);
++  *Right = Rect (Body.X + Body.W - Width, Body.Y, Width, Body.H);
++}
++
+ // The menu or the developer options, with the info card beside the list
+ // (landscape) or above it (portrait).
+ STATIC VOID
+@@ -1243,15 +1291,8 @@
+   LIST        List;
+ 
+   if (mView.W > mView.H) {
+-    INT32 Gap = ToPxInt (14);
+-    RECT  LeftPart;
+-    RECT  RightPart;
+-    TakeLeft (
+-      Body, (INT32)((float)(Body.W - Gap) * 0.6f), &LeftPart, &RightPart
+-    );
+-    Area = LeftPart;
+-    Card =
+-      Rect (RightPart.X + Gap, RightPart.Y, RightPart.W - Gap, RightPart.H);
++    SplitLandscape (Body, &Area, &Card);
++    RoundRect (Area, 8, THEME_CARD);
+   } else {
+     RECT  TopPart;
+     RECT  BottomPart;
+@@ -1263,7 +1304,7 @@
+   }
+   for (UINTN Index = 0; Index < Count; Index++) {
+     Headers[Index] = Rows[Index].Header != NULL;
+-    Heights[Index] = ToPxInt (Headers[Index] ? 22 : 30);
++    Heights[Index] = ToPxInt (Headers[Index] ? 20 : 29);
+   }
+   ListInit (&List, Area, ToPxInt (14), Count, Heights, Headers);
+   ListPlace (&List, Focus, &State->Scroll);
+@@ -1275,7 +1316,7 @@
+           Row.X + ToPxInt (10), Row.Y + ToPxInt (8), Row.W - ToPxInt (10),
+           Row.H - ToPxInt (8)
+         ),
+-        Rows[Index].Header, 12.5f, FONT_WEIGHT_MEDIUM, THEME_TEXT3, ALIGN_LEFT
++        Rows[Index].Header, 12.5f, FONT_WEIGHT_MEDIUM, THEME_ACCENT, ALIGN_LEFT
+       );
+     } else {
+       ITEM_VIEW View;
+@@ -1331,15 +1372,8 @@
+ {
+   *HasSide = mView.W > mView.H;
+   if (*HasSide) {
+-    INT32 Gap = ToPxInt (14);
+-    RECT  LeftPart;
+-    RECT  RightPart;
+-    TakeLeft (
+-      Rest, (INT32)((float)(Rest.W - Gap) * 0.6f), &LeftPart, &RightPart
+-    );
+-    *List = LeftPart;
+-    *Side =
+-      Rect (RightPart.X + Gap, RightPart.Y, RightPart.W - Gap, RightPart.H);
++    SplitLandscape (Rest, List, Side);
++    RoundRect (*List, 12, THEME_CARD);
+   } else {
+     *List = Rest;
+   }
+@@ -1437,7 +1471,7 @@
+       CONST MODEL *Model   = &A->Models[Index - 1];
+       BOOLEAN      Current = AsciiStrEq (A->Settings.Model, Model->Name);
+       RowItem (
+-        Row, Current ? ICON_CIRCLE_CHECK : ICON_CIRCLE, Model->Name,
++        Row, Current ? ICON_CIRCLE_CHECK : ICON_CIRCLE, LangModelLabel (Model->Name),
+         Current ? gStrings->Current : NULL, TONE_NORMAL, TRAILING_NONE,
+         Index == Focus
+       );
+@@ -1856,7 +1890,7 @@
+ BootingDraw (IN CONST APP *A)
+ {
+   float        Cx   = CenterX (mView.Body);
+-  float        CapH = FontCapHeight (ToPx (40));
++  float        CapH = FontCapHeight (StarFontPx (40));
+   float        Y    = CenterY (mView.Body) - ToPx (60);
+   CHAR8        What[160];
+   CHAR8        Detail[ENTRY_DETAIL_SIZE];
+@@ -2291,6 +2325,7 @@
+   mView.Scheme  = A->Scheme;
+   mView.Laid    = TRUE;
+ 
++  StarReset ();
+   ShapesReset ();
+   IconsReset ();
+   TextFontsReset ();
+@@ -2349,6 +2384,7 @@
+ 
+   mView.Ctx = FrameBegin ();
+   if (BeginWindow ("screen")) {
++    Fill (Rect (0,0,W,H), THEME_NIGHT, 255);
+     HeaderDraw (A);
+     if (Footer) {
+       FooterDraw (A);
+@@ -2515,6 +2551,7 @@
+ ViewDone (VOID)
+ {
+   FrameDone ();
++  StarReset ();
+   ZeroMem (&mView, sizeof (mView));
+ }
+ 
+--- a/Ui/Ui.h
++++ b/Ui/Ui.h
+@@ -26,6 +26,7 @@
+   CHAR8 Storage[48];
+   CHAR8 SdCard[48];
+   CHAR8 Firmware[64];
++  BOOLEAN SdCardUnchecked; // A simulator cannot infer removal from missing media data.
+ } DEVICE_INFO;
+ 
+ // Input and commands
+--- a/Ui/Lang.h
++++ b/Ui/Lang.h
+@@ -80,6 +80,7 @@
+   CONST CHAR8 *InfoStorage;
+   CONST CHAR8 *InfoDisplay;
+   CONST CHAR8 *InfoModel;
++  CONST CHAR8 *Y700Gen5;
+   CONST CHAR8 *InfoPanel;
+   CONST CHAR8 *DeviceInfo;
+   CONST CHAR8 *Log;
+@@ -212,6 +213,10 @@
+ CONST CHAR8 *
+ LangName (IN UINT8 Lang);
+ 
++// For presentation only. Keep the original identifier for matching and saving.
++CONST CHAR8 *
++LangModelLabel (IN CONST CHAR8 *Model);
++
+ // Returns the language whose LANG_LIST Symbol is Symbol ("ZhHans"), or
+ // LANG_COUNT if none is.
+ UINT8
+--- a/Ui/Lang.c
++++ b/Ui/Lang.c
+@@ -47,6 +47,18 @@
+     To[Index] = From[Index] ? From[Index] : En[Index];
+   }
+   gStrings = &mCurrent;
++}
++
++CONST CHAR8 *
++LangModelLabel (IN CONST CHAR8 *Model)
++{
++  if (!Model || !Model[0]) {
++    return gStrings->NotSet;
++  }
++  if (AsciiStrEq (Model, "TB323FU") || AsciiStrEq (Model, "Lenovo TB323FU")) {
++    return gStrings->Y700Gen5;
++  }
++  return Model;
+ }
+ 
+ CONST CHAR8 *
+--- a/Ui/Lang/En.c
++++ b/Ui/Lang/En.c
+@@ -64,6 +64,7 @@
+   .InfoStorage       = "Storage",
+   .InfoDisplay       = "Display",
+   .InfoModel         = "Model",
++  .Y700Gen5          = "Y700 Gen5",
+   .InfoPanel         = "Panel",
+   .DeviceInfo        = "Device info",
+   .Log               = "Log",
+--- a/Ui/Lang/ZhHans.c
++++ b/Ui/Lang/ZhHans.c
+@@ -61,6 +61,7 @@
+   .InfoStorage           = "存储",
+   .InfoDisplay           = "屏幕",
+   .InfoModel             = "型号",
++  .Y700Gen5              = "Y700 五代",
+   .InfoPanel             = "面板",
+   .DeviceInfo            = "设备信息",
+   .Log                   = "日志",
+--- a/Ui/App.c
++++ b/Ui/App.c
+@@ -855,7 +855,7 @@
+     View->Icon  = ICON_GAMEPAD;
+     View->Label = gStrings->DeviceModel;
+     AsciiStrCopy (
+-      Value, Cap, Settings->Model[0] ? Settings->Model : gStrings->NotSet
++      Value, Cap, LangModelLabel (Settings->Model)
+     );
+     View->Trailing = TRAILING_NAVIGATE;
+     break;
+@@ -1133,7 +1133,7 @@
+     }
+     if (Focus <= A->ModelCount) {
+       CONST MODEL *Model = &A->Models[Focus - 1];
+-      CONST CHAR8 *Arg   = Model->Name;
++      CONST CHAR8 *Arg   = LangModelLabel (Model->Name);
+       CHAR8        Message[160];
+ 
+       AsciiStrCopy (A->Settings.Model, sizeof (A->Settings.Model), Model->Name);
+--- a/Menu/Menu.c
++++ b/Menu/Menu.c
+@@ -804,7 +804,7 @@
+   Push (&List, gStrings->InfoAndroid, SysInfoAndroidBuild ());
+   Push (
+     &List, gStrings->InfoModel,
+-    AsciiStrDup (M->Stored.Model[0] ? M->Stored.Model : gStrings->NotSet)
++    AsciiStrDup (LangModelLabel (M->Stored.Model))
+   );
+   Push (
+     &List, gStrings->InfoBootloader,

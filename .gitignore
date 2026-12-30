@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.dpapi
+*.key
+*.pem
+*.bin
+*.img
+*.efi
+*.EFI
+*.pub
+*.sig
+*.log
+/profile.json
+/out/
+/private/
+/menu/build/
