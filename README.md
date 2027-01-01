@@ -39,6 +39,8 @@ make test
 
 ## 许可与致谢
 
-FABL 按 [GNU GPL v3](LICENSE) 发布。各文件的 SPDX 声明、第三方许可及附加许可继续适用。感谢 [Open Handheld Collective 和 OpenABL 贡献者](menu/CREDITS.md)、[kShimC](https://github.com/sunflower2333/kShimC) 和 [ArmadaOS Freedom](https://github.com/ArmadaOS-Freedom/armadaos-freedom) 的工作。
+FABL 按 [GNU GPL v3](LICENSE) 发布。原生启动代码中标记为 `GPL-3.0-only` 的文件仅适用第 3 版。OpenABL 菜单基线、五代适配和第三方组件各自遵循文件中的 SPDX 声明及附加许可。
+
+感谢 [Open Handheld Collective 和 OpenABL 贡献者](menu/CREDITS.md)、[kShimC](https://github.com/sunflower2333/kShimC) 和 [ArmadaOS Freedom](https://github.com/ArmadaOS-Freedom/armadaos-freedom) 的工作。
 
 OpenABL 的[许可说明](menu/LICENSES.md)和[第三方许可文本](LICENSES)随源码保留。[Monocypher](deps) 的双许可见文件头。菜单使用[霞鹜文楷](https://github.com/lxgw/LxgwWenKai)，字体许可见 [OFL](LICENSES/LXGW-WenKai-OFL.txt)。
