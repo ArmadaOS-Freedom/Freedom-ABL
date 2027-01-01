@@ -1,0 +1,20 @@
+name: 功能建议 / Feature request
+description: 提出具体的 FABL 改进。Propose a change to FABL.
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 使用场景 / Use case
+      description: 哪些设备或用户会遇到什么限制？Which devices or users are affected, and how?
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 期望行为与验证方式 / Desired behavior and verification
+      description: 说明希望改变的行为以及如何验证。Describe the change and how to test it.
+  - type: input
+    id: ai-disclosure
+    attributes:
+      label: AI 使用情况 / AI usage
+      description: 如有使用，请列出工具和已知模型。List any tools and known models used.

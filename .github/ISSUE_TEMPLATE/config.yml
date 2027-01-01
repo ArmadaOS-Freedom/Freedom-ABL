@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 使用求助与交流 / Discussions
+    url: https://github.com/ArmadaOS-Freedom/armadaos-freedom/discussions
+    about: 提问或讨论初步想法。Ask questions and discuss early ideas.
+  - name: 贡献指南 / Contributing
+    url: https://github.com/ArmadaOS-Freedom/armadaos-freedom/blob/main/CONTRIBUTING.zh-CN.md
+    about: 署名、脱敏和自审要求。Authorship, redaction and self-review.

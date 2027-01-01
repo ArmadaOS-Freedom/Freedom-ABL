@@ -1,6 +1,6 @@
 # Freedom-ABL contributor instructions
 
-Read the [ArmadaOS Freedom contribution guide](https://github.com/ArmadaOS-Freedom/armadaos-freedom/blob/main/CONTRIBUTING.md). Report concrete problems in this repository’s Issues. Use [ArmadaOS Freedom Discussions](https://github.com/ArmadaOS-Freedom/armadaos-freedom/discussions) for general questions and early ideas.
+Read the [ArmadaOS Freedom contribution guide](https://github.com/ArmadaOS-Freedom/armadaos-freedom/blob/main/CONTRIBUTING.md). Use [this repository’s issue forms](https://github.com/ArmadaOS-Freedom/Freedom-ABL/issues/new/choose) for bugs, features and device support. Link the issue in the PR with a closing keyword such as `Fixes #123`. Use [ArmadaOS Freedom Discussions](https://github.com/ArmadaOS-Freedom/armadaos-freedom/discussions) for general questions and early ideas.
 
 ## Before handoff
 
@@ -22,5 +22,5 @@ Inspect the complete diff, new files and public material before handing work to 
 
 ## Verification
 
-- Run `make test` for host verification under the prerequisites in [the build guide](docs/build.md).
+- Run `make test` for host verification under the prerequisites in [the build guide](docs/build.md). The board build also runs the checks that need deployment inputs. CI covers shell syntax and offline USB diagnostics.
 - Distinguish host checks and menu previews from builds tested on a device. Report applicable model and firmware versions when hardware testing was performed.

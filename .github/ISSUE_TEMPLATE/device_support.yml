@@ -1,0 +1,25 @@
+name: 机型适配 / Device support
+description: 提供新机型的适配信息。Request support for another device.
+body:
+  - type: input
+    id: device
+    attributes:
+      label: 设备和固件 / Device and firmware
+      description: 准确型号、SoC、固件版本和引导加载程序状态。Include the exact model, SoC, firmware and bootloader state.
+    validations:
+      required: true
+  - type: textarea
+    id: resources
+    attributes:
+      label: 公开资料 / Public resources
+      description: 附上可公开获取的源码、文档和已有移植链接。Link public sources, documentation and existing ports.
+  - type: textarea
+    id: tests
+    attributes:
+      label: 可验证范围 / Available tests
+      description: 说明已有备份和能执行的测试。请勿公开设备标识、备份或分区镜像。Describe backups and available tests without sharing identifiers, backups or dumps.
+  - type: input
+    id: ai-disclosure
+    attributes:
+      label: AI 使用情况 / AI usage
+      description: 如有使用，请列出工具和已知模型。List any tools and known models used.
