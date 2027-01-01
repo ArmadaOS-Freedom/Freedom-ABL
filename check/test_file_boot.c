@@ -167,7 +167,7 @@ static void one(enum trial t,EFI_STATUS expected,int expected_calls,int expected
 int main(void) {
     svc.LocateHandleBuffer=list_provider;svc.FreePool=release;
     svc.LoadImage=load;svc.LocateDevicePath=locate;svc.UnloadImage=unload;
-    FILE *conf=fopen("/tmp/bls13","rb");
+    FILE *conf=fopen("/tmp/profile13/bls","rb");
     char line[1024];
     CHECK(conf);
     while (fgets(line,sizeof line,conf)) {
@@ -177,7 +177,7 @@ int main(void) {
         for (size_t i=0;i<n;i++) bls_path[i]=line[6+i]=='/' ? '\\' : line[6+i];
     }
     CHECK(!fclose(conf) && !strncmp(bls_path,"\\boot\\ostree\\",13));
-    FILE *fp=fopen("/tmp/kernel13","rb");
+    FILE *fp=fopen("/tmp/profile13/kernel","rb");
     raw.Len=raw.Cap=78612992;
     raw.Data=malloc(raw.Len);
     loaded=aligned_alloc(65536,0x4bd0000);

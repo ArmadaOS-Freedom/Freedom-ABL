@@ -53,8 +53,4 @@ $(BUILD)/FABL.EFI: $(COMMON) $(BUILD)/fabl.obj $(BUILD)/linux.obj $(BUILD)/hando
 
 .PHONY: all test
 test:
-	gcc -I. -g -fsanitize=address,undefined -Wall -Wextra -Werror tests/policy.c efi/policy.c -o /tmp/test-policy
-	/tmp/test-policy
-	gcc -I. -g -fsanitize=address,undefined -Wall -Wextra -Werror tests/android_state.cases.c efi/android_state.c -o /tmp/test-state
-	/tmp/test-state
-	python3 -m unittest discover -s tests -v
+	bash ../check/host.sh -g -fsanitize=address,undefined

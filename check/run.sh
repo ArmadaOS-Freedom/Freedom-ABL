@@ -25,6 +25,7 @@ for num,m in [(12,freedom12),(13,freedom13)]:
             assert len(raw)==size
             (dest/key).write_bytes(raw)
 PY
+if [[ ${1:-} == prepare ]]; then exit 0; fi
 C=(-std=gnu11 -O1 -g -fshort-wchar -ffunction-sections -fdata-sections -Wl,--gc-sections -DOABL_UEFI -DMDEPKG_NDEBUG -DFABL_TB323FU_GEN12 -Dstatic_assert=_Static_assert -I/tmp -I/device -I/src/efi -I/src -I/oabl -I/deps -isystem /fsedk/MdePkg/Include -isystem /fsedk/MdePkg/Include/X64 -I/edk/EmbeddedPkg/Include -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -no-pie)
 # The unused ARM counter at the end of Efi.c is not a host instruction.
 C+=(-isystem /edk/QcomModulePkg/Include)

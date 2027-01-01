@@ -20,6 +20,6 @@ typedef uint64_t fdt64_t;
 #define cpu_to_fdt64(x) fdt64_to_cpu(x)
 END_ENV
 cc -std=gnu11 -g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -no-pie -fno-sanitize-recover=all \
-   -include /tmp/fdt_test_env.h -I"$EDK"/EmbeddedPkg/Include /device/{test_touch,touch_fixup}.c \
+   -include /tmp/fdt_test_env.h -I"$EDK"/EmbeddedPkg/Include -I/device /check/test_touch.c /device/touch_fixup.c \
    "$EDK"/EmbeddedPkg/Library/FdtLib/{fdt,fdt_ro,fdt_rw,fdt_sw,fdt_wip,fdt_empty_tree}.c -o /tmp/check-touch
 /tmp/check-touch

@@ -7,9 +7,7 @@ cd /tmp
 if [[ ${1:-} == projection ]]; then
     bash /check/run.sh signed-disk
 else
-    sed '/^C=(/,$d' /check/run.sh > prepare.sh
-    grep -qx 'PY' prepare.sh
-    bash prepare.sh
+    bash /check/run.sh prepare
 fi
 cd "$K"
 echo '0e9f3e4de659135e82a7fb413ea1d595f022bcaa923318c20e31624b44108428  arch/arm64/boot_disk_stage.c' | sha256sum -c -
