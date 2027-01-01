@@ -1,4 +1,4 @@
-# Run from the prototype source root with the pinned OpenABL dependencies.
+# Run from src/ with the pinned OpenABL dependencies.
 ENTRY_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 include Makefile
 EFI_F += -I$(ENTRY_DIR)
@@ -8,12 +8,4 @@ SESSION = $(COMMON) $(BUILD)/entry.obj $(BUILD)/gbl_control.obj \
 
 # This target has no vendor port. An unavailable platform must yield.
 $(BUILD)/ENTRY.EFI: $(SESSION) $(BUILD)/unsupported.obj
-	$(LINKEFI) /out:$@ $^
-
-# Only lab targets refer to the artificial provider and test continuation.
-$(BUILD)/LABENTRY.EFI: $(SESSION) $(BUILD)/lab_platform.obj
-	$(LINKEFI) /out:$@ $^
-$(BUILD)/OBSERVE.EFI: $(COMMON) $(BUILD)/observer.obj
-	$(LINKEFI) /out:$@ $^
-$(BUILD)/PARENT.EFI: $(COMMON) $(BUILD)/return_parent.obj
 	$(LINKEFI) /out:$@ $^

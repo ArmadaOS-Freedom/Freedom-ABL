@@ -271,7 +271,7 @@ typedef struct {
     int len;
 } RamReg;
 
-// The reader holds empty data pages until both authenticators have returned.
+// Reserve the selected ranges while the signed files are read and checked.
 typedef struct {
     DiskArea area[2];
     UINTN count;
