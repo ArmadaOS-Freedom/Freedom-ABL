@@ -17,6 +17,8 @@ Freedom ABL（FABL）是联想拯救者 Y700 五代（TB323FU，`lenovo,baldur`�
 
 **这是面向开发者的源码版本。** 固件入口和存储布局与设备配置绑定。仓库不提供通刷镜像、原厂固件或设备备份。默认构建只检查启动文件与内存布局，选择 `boot` 模式才会编入内核跳转代码。
 
+测试启动会跳过更新确认、根分区自动扩容和自动恢复服务。具体参数见[构建模式](docs/build.md#构建模式)。
+
 ## 开发
 
 提交改动前请阅读[ArmadaOS Freedom 贡献指南](https://github.com/ArmadaOS-Freedom/armadaos-freedom/blob/main/CONTRIBUTING.zh-CN.md)和[本仓自审与验证指引](AGENTS.md)。
@@ -35,10 +37,12 @@ make test
 | [entry](entry) 和 [port](port) | EFI 入口、五代显示和按键接口 |
 | [src/efi](src/efi) | Android 启动状态、分区绑定和启动策略 |
 | [device](device) | 双系统菜单、USB 控制、签名文件读取和 ARM64 交接 |
-| [check](check) | 主机测试、内存与设备树检查、最终入口指令核对 |
+| [check](check) | 离线主机测试、板级测试、内存与设备树检查、最终入口指令核对 |
 
 ## 许可与致谢
 
-FABL 按 [GNU GPL v3](LICENSE) 发布。各文件的 SPDX 声明、第三方许可及附加许可继续适用。感谢 [Open Handheld Collective 和 OpenABL 贡献者](menu/CREDITS.md)、[kShimC](https://github.com/sunflower2333/kShimC) 和 [ArmadaOS Freedom](https://github.com/ArmadaOS-Freedom/armadaos-freedom) 的工作。
+FABL 按 [GNU GPL v3](LICENSE) 发布。原生启动代码中标记为 `GPL-3.0-only` 的文件仅适用第 3 版。OpenABL 菜单基线、五代适配和第三方组件各自遵循文件中的 SPDX 声明及附加许可。
+
+感谢 [Open Handheld Collective 和 OpenABL 贡献者](menu/CREDITS.md)、[kShimC](https://github.com/sunflower2333/kShimC) 和 [ArmadaOS Freedom](https://github.com/ArmadaOS-Freedom/armadaos-freedom) 的工作。
 
 OpenABL 的[许可说明](menu/LICENSES.md)和[第三方许可文本](LICENSES)随源码保留。[Monocypher](deps) 的双许可见文件头。菜单使用[霞鹜文楷](https://github.com/lxgw/LxgwWenKai)，字体许可见 [OFL](LICENSES/LXGW-WenKai-OFL.txt)。

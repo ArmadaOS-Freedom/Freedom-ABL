@@ -1,0 +1,30 @@
+name: 问题反馈 / Bug report
+description: 报告构建、菜单、USB 控制或启动故障。Report a build, menu, USB or boot failure.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先搜索已有问题。只附相关日志片段，遮盖序列号、密钥、分区标识、内网地址和个人路径。请勿上传分区镜像或完整构建报告。
+        Search existing issues first. Share redacted excerpts only. Omit disk images and full build reports.
+  - type: input
+    id: environment
+    attributes:
+      label: 环境 / Environment
+      description: 设备型号、固件版本和 FABL 提交。构建问题请附主机系统和工具版本。Include model, firmware and commit, or host OS and tool versions for build issues.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤 / Steps to reproduce
+      description: 涉及 Linux 启动时请注明 BLS 条目、check 或 boot 模式、系统和内核版本。For Linux boot, include the BLS entry, mode, OS and kernel versions.
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 预期与实际结果 / Expected and actual results
+      description: 保留失败阶段、EFI 状态码和最后正常版本。Include the failure stage, EFI status and last working version if known.
+    validations:
+      required: true
+  - type: input
+    id: ai-disclosure
+    attributes:
+      label: AI 使用情况 / AI usage
+      description: 如有使用，请列出工具和已知模型。List any tools and known models used.

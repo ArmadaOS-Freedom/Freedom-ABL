@@ -156,7 +156,6 @@ def observe(console, adb, serial, previous, action, emit, *, native_mode=None):
                 record=dict(state=state)
                 if state.startswith(('returned/LOAD_OUT_', 'returned/BLS_OUT_')):
                     record['deferredRecord']=deferred_report(console)
-                record['linuxResult']=linux_result(state,record.get('deferredRecord'),native_mode=native_mode)
                 if state.startswith('returned/ARM64_'):
                     record['nativeDisk']=native_disk_report(console,state,boot_profile(console)['bls'])
                     if state=='returned/ARM64_AUTH_REPLY/800000000000000f':
@@ -170,6 +169,8 @@ def observe(console, adb, serial, previous, action, emit, *, native_mode=None):
                     generation=12 if state.startswith('returned/LOAD_OUT_') else (
                         13 if state.startswith('returned/BLS_OUT_') else None)
                     record['diskContext']=disk_context(console,generation)
+                record['linuxResult']=linux_result(state,record.get('deferredRecord'),
+                                                   native_mode=native_mode,client=console)
                 emit(record)
                 returned=True
         current=android_info(adb,serial)

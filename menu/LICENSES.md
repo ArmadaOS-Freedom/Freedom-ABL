@@ -1,12 +1,12 @@
 # OpenABL licensing notes
 
-The following upstream notices describe the original OpenABL distribution.
-FABL uses a subset of that tree. See [the project README](../README.md) for
-the components and build inputs used here.
+The text below is from [OpenABL v1.3](https://github.com/OpenHandheldCollective/OpenABL/blob/e0d7281b323d4c6797382e752a86a1a5bdab4b4a/LICENSES.md).
+It describes the upstream distribution. See the [FABL README](../README.md#许可与致谢)
+for the components used here and their license terms.
 
 # Licences
 
-Freedom ABL is free software: you can redistribute it and/or modify it under the
+OpenABL is free software: you can redistribute it and/or modify it under the
 terms of the GNU General Public License as published by the Free Software
 Foundation, either version 3 of the License, or (at your option) any later
 version. The full text is in `LICENSE`.
@@ -19,8 +19,8 @@ licence texts are in `LICENSES/`. Everything written for OpenABL is
 GPL-3.0-or-later, with two differences:
 
 - `Abl/`: the files and our changes in `openabl.patch` are built into
-  Qualcomm's LinuxLoader. On Q7790, SM4450, SM6450, SM7675, SM8550, SM8650,
-  SM8750 and SM8850 it links BoringSSL code under the OpenSSL and SSLeay licences,
+  Qualcomm's LinuxLoader. On Q7790, SM4450, SM6450, SM7675, SM8550, SM8650
+  and SM8750 it links BoringSSL code under the OpenSSL and SSLeay licences,
   which the GPL alone doesn't allow, so these add the permission in
   `LICENSES/GPL-3.0-linking-source-exception.txt`. It allows that combination
   only and still requires its source. The edk2 changes the patch backports

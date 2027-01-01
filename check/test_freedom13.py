@@ -1,14 +1,13 @@
 """Read-only host test for the #13 profile and firmware EXT4 reader."""
 from pathlib import Path
 from cryptography.exceptions import InvalidSignature
-from freedom13 import FILES, profile, validate, archived
+from freedom13 import FILES, validate, archived
 
-temp = Path('/tmp')
-profile(temp, temp)
+temp = Path('/tmp/profile13')
 key = Path('/trusted.pub').read_bytes()
-items = {k:archived(path) for k, path, size, spans in FILES}
-for k in ('bls', 'binding', 'manifest', 'signature', 'board', 'pending', 'finished', 'ramdisk', 'kernel'):
-    assert items[k] == (temp / (k+'13')).read_bytes(), k
+items = {k:(temp / k).read_bytes() for k, _, _, _ in FILES}
+for k, path, _, _ in FILES:
+    assert items[k] == archived(path), k
 
 
 calls = []

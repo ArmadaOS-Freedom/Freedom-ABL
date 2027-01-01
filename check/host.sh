@@ -8,10 +8,11 @@ cc=(cc -std=gnu11 -Wall -Wextra -Werror -Isrc)
 for unit in policy android_state; do
     test_file="$unit.c"
     if [[ $unit == android_state ]]; then test_file=android_state.cases.c; fi
-    "${cc[@]}" "src/tests/$test_file" "src/efi/$unit.c" -o "$work/$unit"
+    "${cc[@]}" "$@" "src/tests/$test_file" "src/efi/$unit.c" -o "$work/$unit"
     "$work/$unit"
 done
 "${cc[@]}" -O2 -shared -fPIC -Ideps device/menu_control.c \
     deps/monocypher{,-ed25519}.c -o "$work/menu_control.so"
-FABL_CONTROL_LIB="$work/menu_control.so" python3 -B device/test_control.py
-python3 -B device/test_fablboot.py
+export PYTHONPATH="$PWD/device"
+FABL_CONTROL_LIB="$work/menu_control.so" python3 -B check/test_control.py
+python3 -B check/test_fablboot.py

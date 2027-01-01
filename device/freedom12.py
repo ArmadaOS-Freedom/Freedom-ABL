@@ -106,16 +106,15 @@ def emit_disk_context(dst, fields, tree, commit):
     dynamic = ' '.join(k+'='+v for k,v in bound.items())
     print('static const char expected_board_args[]='+json.dumps(fixed)+';', file=dst)
     # Test boots must never commit a pending switch or start recovery or resizing.
-    safety = ('armada.boot=fabl-efi efi=novamap '
-              'systemd.mask=armada-edl-root-grow.service systemd.mask=armada-update-confirm.service '
-              'systemd.mask=armada-linux-recovery.service ignore_loglevel '
-              'systemd.show_status=yes rd.systemd.show_status=yes')
+    test_args = ('systemd.mask=armada-edl-root-grow.service systemd.mask=armada-update-confirm.service '
+                 'systemd.mask=armada-linux-recovery.service ignore_loglevel '
+                 'systemd.show_status=yes rd.systemd.show_status=yes')
     base = ' '.join((fixed, dynamic))
     print('#ifdef FABL_NATIVE_DISK', file=dst)
     print('static const char native_arguments[]='+json.dumps(base)+';', file=dst)
-    print('static const char disk_arguments[]='+json.dumps(base+' '+safety[safety.index('systemd.mask='):])+';', file=dst)
+    print('static const char disk_arguments[]='+json.dumps(base+' '+test_args)+';', file=dst)
     print('#else', file=dst)
-    cmd = ' '.join((fixed, dynamic, safety))
+    cmd = ' '.join((base, 'armada.boot=fabl-efi efi=novamap', test_args))
     check(cmd.isascii() and len(cmd) <= 1800, 'disk command line')
     print('static const char disk_arguments[]='+json.dumps(cmd)+';', file=dst)
     print('#endif', file=dst)

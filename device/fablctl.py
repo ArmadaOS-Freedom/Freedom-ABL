@@ -164,13 +164,23 @@ def boot_catalog(client):
                 onBootVolume=internal,matchingBls=matches)
 
 
-def linux_result(state,deferred=None,*,native_mode=None):
+def linux_result(state,deferred=None,*,native_mode=None,client=None):
     m=re.fullmatch(r'returned/([A-Z0-9_]{1,32})/([0-9a-f]{16})',state)
     if not m:
         raise RuntimeError('expected a paired Linux return report')
     result=dict(stage=m[1],efiStatus='0x'+m[2],booted=False)
     if m[1].startswith('ARM64_'):
-        operation='signed_disk_boot' if native_mode=='boot' else 'signed_disk_check'
+        # Early failures are shared by both builds. Older menus lack the mode query.
+        if m[1]=='ARM64_DATA_CHECKED':
+            native_mode='check'
+        elif m[1].startswith('ARM64_BOOT_'):
+            native_mode='boot'
+        elif native_mode is None and client is not None:
+            try:
+                native_mode=client.var('fabl-native-mode')
+            except (RuntimeError,subprocess.TimeoutExpired):
+                native_mode=None
+        operation={'boot':'signed_disk_boot','check':'signed_disk_check'}.get(native_mode,'unknown')
         result.update(reportedBy='FABL',kernelExecuted=False,operation=operation)
     if m[1].startswith('ARM64_AUTH_'):
         action=m[1][11:]
@@ -189,7 +199,7 @@ def linux_result(state,deferred=None,*,native_mode=None):
         if (reason not in ('SERVICES','SOURCE','PAGES','MEMORY','IMAGE','TREE') and
                 not re.fullmatch(r'MEMORY_(INPUT|RAM|CODE|DATA|MERGE|SPAN|EMPTY|MAP|(?:CODE|DATA)_(?:TYPE|WB|WP|RO|RP))',reason)) or not int(m[2],16):
             raise RuntimeError('inconsistent ARM64 preparation result')
-        result.update(operation='signed_disk_boot',fileAuthenticationCalled=False)
+        result['fileAuthenticationCalled']=False
     # Only correlate a new, exact path match from this LoadImage call.
     # Neither access denied alone nor a previous queue entry identifies why.
     if (m[1] in ('LOAD_OUT_NULL','BLS_OUT_NULL') and m[2]=='800000000000000f'
@@ -466,7 +476,7 @@ def main():
                 info['executionRecord']=execution_report(client)
                 info['fileStats']=file_stats(client,generation)
                 info['diskContext']=disk_context(client,generation)
-        info['linuxResult']=linux_result(state,info.get('deferredRecord'))
+        info['linuxResult']=linux_result(state,info.get('deferredRecord'),client=client)
     if args.action!='status':
         info.update(client.execute(args.action,state))
         if args.action not in ('linux','android','select'):

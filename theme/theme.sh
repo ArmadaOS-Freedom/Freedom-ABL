@@ -35,7 +35,12 @@ cd /prior
 cp -R Base Core Gfx Efi Ui Menu Boot Host Rt View Scripts Sim VERSION Makefile /tmp/star-menu/
 cd /tmp/star-menu
 ln -s /microui build/microui
-ln -s /menu-edk2 build/edk2
+if [[ ${1:-} != preview ]]; then
+    # FABL extends the upstream menu protocol with battery status.
+    cp -R "$EDK" build/edk2
+    cp -R "$OABL/Abl/QcomModulePkg/Include/." build/edk2/QcomModulePkg/Include/
+    cp /prior/Abl/QcomModulePkg/Include/Protocol/OpenAblMenuHost.h build/edk2/QcomModulePkg/Include/Protocol/
+fi
 cp /star/StarChart.h View/
 patch --batch -F0 -p1 < /star/star.patch
 echo '39ad71264b588165b469e35e6afb162a378dacd1f95348160240ba9038ac3009  /fonts/WenKai.ttf'|sha256sum -c -

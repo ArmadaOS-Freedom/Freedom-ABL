@@ -53,7 +53,7 @@ flags=(-std=gnu11 -ffunction-sections -fdata-sections -fshort-wchar -I. -I/bears
 case "$out" in
   *.a) cc=cc; ar=ar; flags+=(-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all);;
   *.lib) cc=clang; ar=llvm-ar; flags+=(-target aarch64-unknown-windows -O2 -ffreestanding -fno-stack-protector
-          -I/oabl/Rt/Include -include /device/native_libc.h);;
+          -I"$OABL"/Rt/Include -include /device/native_libc.h);;
   *) exit 2;;
 esac
 sources+=("$K"/dt/{dt,boot_disk_memory,initrd}.c /device/native_window.c "${kernel[@]}")

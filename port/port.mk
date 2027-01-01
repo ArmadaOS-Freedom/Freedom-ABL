@@ -2,8 +2,7 @@ PORT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 PARENT_DIR ?= $(PORT)/..
 include $(PARENT_DIR)/entry.mk
 
-# Explicit board target, built only with a supplied, pinned profile. The
-# generic entry and the old path-backed lab keep their original contract.
+# The board entry needs the generated partition and firmware bindings.
 $(BUILD)/buffer_entry.obj: $(BUILD)/tb_profile.h
 $(BUILD)/TB323FU.EFI: $(COMMON) $(BUILD)/buffer_entry.obj $(BUILD)/console.obj $(BUILD)/bridge.obj \
                       $(BUILD)/android_state.obj $(BUILD)/android_efi.obj

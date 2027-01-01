@@ -3,8 +3,8 @@
 // All file buffers are private loader data. The return code is local to FABL.
 #pragma once
 #include "Core/BootEntry.h"
-static const char *deferred_result="not_applicable";
-const char *freedom_deferred_report(void) { return deferred_result; }
+// Keep the USB query for older hosts. Native boot does not call LoadImage.
+const char *freedom_deferred_report(void) { return "not_applicable"; }
 extern BOOLEAN native_banks(RamPartitionEntry banks[64],UINT32 *);
 
 typedef struct {
@@ -188,7 +188,6 @@ static void disk_summary(UINT32 reads,UINT32 count,BOOLEAN checked,UINT16 held_u
 #endif
 
 EFI_STATUS start_measured_freedom(void) {
-    deferred_result="not_applicable";
     CopyMem(freedom_native_report,"none",sizeof "none");
     arm64_layout=arm64_pages=arm64_classic='-';
     arm64_low_mib=arm64_high_mib=0;

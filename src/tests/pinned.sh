@@ -23,7 +23,7 @@ extract() {
     git "${opts[@]}" archive --format=tar "$rev" -- "$@" |
         tar --no-same-owner --no-same-permissions -C "$dest" -xf -
 }
-extract "$OPENABL_TREE" "$oa" "$OABL" Base Core Efi Rt
+extract "$OPENABL_TREE" "$oa" "$OABL" Base Core Efi Rt Abl/QcomModulePkg/Include
 extract "$EDK_TREE" "$edk" "$EDK" MdePkg/Include MdeModulePkg/Include EmbeddedPkg/Include \
     EmbeddedPkg/Library/FdtLib QcomModulePkg/Include
 test -f "$OABL/Core/Bls.c"
