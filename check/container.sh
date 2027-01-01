@@ -26,7 +26,7 @@ case "$command" in
         if [[ $command == build ]]; then
             for dir in src entry port check deps; do ro "$dir" "/$dir"; done
             ro deps/libfdt /kfdt
-            for dir in menu-edk2 oabl edk fsedk freedom bearssl e2tools; do
+            for dir in oabl edk fsedk freedom bearssl e2tools; do
                 ro "$FABL_DEPS/$dir" "/$dir"
             done
             for file in profile.json stock.efi boot.img trusted.pub root-superblock; do
@@ -35,7 +35,7 @@ case "$command" in
             for file in boot-head.bin data-head.bin control.pub; do
                 ro "$FABL_DEPS/$file" "/inputs/$file"
             done
-            run=(bash /check/build.sh)
+            run=(env EDK_TREE=/edk bash /src/tests/pinned.sh bash /check/build.sh)
         fi
         mkdir "$FABL_OUT"
         mounts+=(--mount "type=bind,src=$(realpath "$FABL_OUT"),dst=/out")

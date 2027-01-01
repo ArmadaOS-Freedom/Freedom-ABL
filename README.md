@@ -35,7 +35,7 @@ make test
 | [entry](entry) 和 [port](port) | EFI 入口、五代显示和按键接口 |
 | [src/efi](src/efi) | Android 启动状态、分区绑定和启动策略 |
 | [device](device) | 双系统菜单、USB 控制、签名文件读取和 ARM64 交接 |
-| [check](check) | 主机测试、内存与设备树检查、最终入口指令核对 |
+| [check](check) | 离线主机测试、板级测试、内存与设备树检查、最终入口指令核对 |
 
 ## 许可与致谢
 
