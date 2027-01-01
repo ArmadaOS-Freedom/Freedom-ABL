@@ -1,6 +1,10 @@
 """Offline command ordering and failure behavior of the one-shot host."""
+import io
+import json
+import subprocess
 import unittest
 from unittest.mock import patch
+import fablctl
 from fablboot import (choose, observe, execution_report, Console, boot_profile,
                       fastboot_roundtrip, inspect_stock)
 from fablctl import file_stats, deferred_report, linux_result
@@ -250,6 +254,40 @@ class RoundTrip(unittest.TestCase):
 
 
 class Boot(unittest.TestCase):
+    def test_status_reports_mode_on_early_return(self):
+        argv = ['fablctl', 'status', '--pair-dir', 'pair', '--fastboot', 'fastboot']
+        for stage in ('DEVICE', 'UUID', 'FINAL_MAP'):
+            for mode, operation in [('boot', 'signed_disk_boot'), ('check', 'signed_disk_check'),
+                                    ('unexpected', 'unknown')]:
+                with self.subTest(stage=stage, mode=mode):
+                    menu = Menu([f'returned/ARM64_{stage}/8000000000000007'])
+                    menu.var = {'fabl-native-mode': mode}.__getitem__
+                    with patch('fablctl.Console', return_value=menu), patch('sys.argv', argv), \
+                            patch('sys.stdout', new_callable=io.StringIO) as output:
+                        fablctl.main()
+                    result = json.loads(output.getvalue())['linuxResult']
+                    self.assertEqual(result['operation'], operation)
+                    self.assertEqual(result['stage'], 'ARM64_' + stage)
+                    self.assertFalse(result['kernelExecuted'])
+
+    @patch('fablboot.android_info', return_value='fresh')
+    def test_observer_preserves_early_failure_without_expected_mode(self, _):
+        for mode, operation in [('boot', 'signed_disk_boot'), ('check', 'signed_disk_check'),
+                                (RuntimeError('old menu'), 'unknown'),
+                                (subprocess.TimeoutExpired('fastboot', 5), 'unknown')]:
+            with self.subTest(mode=mode):
+                menu = Menu(['returned/ARM64_DEVICE/800000000000000e'])
+                def getvar(name):
+                    if name == 'fabl-native-mode' and isinstance(mode, Exception):
+                        raise mode
+                    return {'fabl-native-mode': mode, 'fabl-profile': 'v1/ARMADA_BOOT/ext4/13',
+                            'fabl-native-disk': 'none'}[name]
+                menu.var = getvar
+                rows = []
+                self.assertEqual(observe(menu, None, None, 'old', 'linux', rows.append), 3)
+                self.assertEqual(rows[0]['linuxResult']['operation'], operation)
+                self.assertEqual(rows[0]['linuxResult']['efiStatus'], '0x800000000000000e')
+
     def test_native_verified_is_not_booted(self):
         from fablctl import native_disk_report
         state='returned/ARM64_DATA_CHECKED/8000000000000006'
