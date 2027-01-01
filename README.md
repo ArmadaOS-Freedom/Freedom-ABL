@@ -19,7 +19,7 @@ Freedom ABL（FABL）是联想拯救者 Y700 五代（TB323FU，`lenovo,baldur`�
 
 ## 开发
 
-提交改动前请阅读[组织贡献指南](https://github.com/ArmadaOS-Freedom/.github/blob/main/CONTRIBUTING.zh-CN.md)和[本仓自审与验证指引](AGENTS.md)。
+提交改动前请阅读[ArmadaOS Freedom 贡献指南](https://github.com/ArmadaOS-Freedom/armadaos-freedom/blob/main/CONTRIBUTING.zh-CN.md)和[本仓自审与验证指引](AGENTS.md)。
 
 在 Linux 上安装 Bash、Make、C 编译器、Python 3 和 `cryptography>=40` 后，可运行离线测试。测试使用模拟输入和临时密钥，无需连接平板。
 
