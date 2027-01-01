@@ -1,6 +1,4 @@
-"""Check the signed, historically booted Haptics R2 deployment, without
-accepting or completing its pending legacy switch. One build selects one BLS.
-"""
+"""Check BLS 13 without completing the pending deployment switch."""
 import hashlib
 import json
 from board_profile import PROFILE
@@ -111,4 +109,4 @@ def profile(work, out):
                   pendingLegacySwitch=True, legacyReceiptPresent=False,
                   partitionWrites=False, sha256={k:sha(v).hex() for k,v in items.items()})
     (out / 'freedom.json').write_text(json.dumps(report, indent=2)+'\n')
-    print('TB323FU #13 signed Haptics R2 BLS, board and legacy transaction verified, no confirmation')
+    print('TB323FU #13 verified against signed manifest, binding, BLS and pending switch')

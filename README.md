@@ -17,6 +17,8 @@ Freedom ABL（FABL）是联想拯救者 Y700 五代（TB323FU，`lenovo,baldur`�
 
 **这是面向开发者的源码版本。** 固件入口和存储布局与设备配置绑定。仓库不提供通刷镜像、原厂固件或设备备份。默认构建只检查启动文件与内存布局，选择 `boot` 模式才会编入内核跳转代码。
 
+测试启动会跳过更新确认、根分区自动扩容和自动恢复服务。具体参数见[构建模式](docs/build.md#构建模式)。
+
 ## 开发
 
 提交改动前请阅读[ArmadaOS Freedom 贡献指南](https://github.com/ArmadaOS-Freedom/armadaos-freedom/blob/main/CONTRIBUTING.zh-CN.md)和[本仓自审与验证指引](AGENTS.md)。

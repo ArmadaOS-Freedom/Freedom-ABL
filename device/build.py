@@ -248,7 +248,7 @@ def main():
               'usbProfile':'v1/ARMADA_BOOT/ext4/'+generation,
               'signatures':'ephemeral project Ed25519 integrity only','linuxEsp':False}
     (OUT/'build.json').write_text(json.dumps(report,indent=2)+'\n')
-    print(json.dumps(report))
+    print(f'TB323FU BLS {generation} ({mode}): {len(image)} bytes, details in build.json')
 
 if __name__=='__main__':
     main()

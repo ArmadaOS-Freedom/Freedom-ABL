@@ -70,6 +70,20 @@ FABL_OUT="$PWD/out-check" bash check/container.sh build
 FABL_BLS=13 FABL_NATIVE_MODE=boot FABL_OUT="$PWD/out-boot" bash check/container.sh build
 ```
 
-默认的 `check` 模式在文件、签名和内存核对完成后返回 `ARM64_DATA_CHECKED`。`boot` 模式增加内核搬移、最终设备树、`ExitBootServices` 和 ARM64 跳转。BLS 12 使用恢复入口，BLS 13 使用主部署。
+默认构建 BLS 13 的 `check` 版。它在文件、签名和内存核对完成后返回 `ARM64_DATA_CHECKED`。`boot` 模式增加内核搬移、最终设备树、`ExitBootServices` 和 ARM64 跳转。BLS 12 使用恢复入口，BLS 13 使用主部署。
+
+两个条目的 `boot` 版都用于测试。[内核命令行](../device/freedom12.py) 通过 `systemd.mask=` 在本次启动中屏蔽以下服务。
+
+| 服务 | 影响 |
+| --- | --- |
+| `armada-update-confirm.service` | 保留待确认的部署切换记录，进入桌面不会自动确认更新 |
+| `armada-edl-root-grow.service` | 跳过根分区自动扩容 |
+| `armada-linux-recovery.service` | 跳过自动恢复服务，仍可在构建时选择 BLS 12 |
+
+为便于定位启动故障，内核命令行还包含 `ignore_loglevel`、`systemd.show_status=yes` 和 `rd.systemd.show_status=yes`。这些参数只作用于本次 Linux 启动，不修改磁盘上的 BLS 条目。
+
+### 构建产物
 
 构建结果包含入口、菜单、触屏驱动、签名、布局预览和供本机验证的 `efisp-v01.bin`。每次构建生成新的封装签名，因此比较菜单代码时应核对 `FABL.EFI`，整包完整性则以当次 `build.json` 为准。构建过程不写入设备。
+
+仓库根目录的 `out/` 和 `out-*/` 由 Git 忽略。构建报告包含分区、部署和配对公钥的摘要。反馈问题时只摘录相关错误，避免上传整个输出目录。

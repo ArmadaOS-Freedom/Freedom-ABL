@@ -12,5 +12,6 @@ __pycache__/
 *.log
 /profile.json
 /out/
+/out-*/
 /private/
 /menu/build/
